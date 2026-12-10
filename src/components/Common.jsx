@@ -1,9 +1,58 @@
-import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, ChevronDown, Search } from "lucide-react";
+import { INDIAN_STATES } from "../constants/indianStates.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
 const lastDayOfMonth = (y, m) => new Date(y, m, 0).getDate();
+
+// Replaces a plain native <select> for the 35-entry state list - the OS's
+// own dropdown list renders inconsistently across browsers (odd scrollbar,
+// clips oddly over modals), so this styles the whole thing ourselves and
+// adds a search box since the list is long.
+export function StateSelect({ value, onChange, placeholder = "Select state" }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onClick = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", onClick);
+    return () => document.removeEventListener("mousedown", onClick);
+  }, [open]);
+
+  const filtered = INDIAN_STATES.filter((s) => s.toLowerCase().includes(search.toLowerCase()));
+
+  return (
+    <div className="relative" ref={ref}>
+      <button type="button" className="input flex items-center justify-between text-left" onClick={() => setOpen((o) => !o)}>
+        <span className={value ? "" : "text-slate-400"}>{value || placeholder}</span>
+        <ChevronDown size={15} className="text-slate-400 shrink-0" />
+      </button>
+      {open && (
+        <div className="absolute z-20 bg-white border border-slate-200 rounded-lg shadow-lg w-full mt-1 max-h-60 overflow-y-auto">
+          <div className="p-2 sticky top-0 bg-white border-b border-slate-100">
+            <input autoFocus className="input !py-1 text-sm" placeholder="Search state..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+          {value && (
+            <div className="px-3 py-2 text-sm hover:bg-slate-50 cursor-pointer text-slate-400" onClick={() => { onChange(""); setOpen(false); setSearch(""); }}>Clear selection</div>
+          )}
+          {filtered.length === 0 && <div className="px-3 py-2 text-sm text-slate-400">No match</div>}
+          {filtered.map((s) => (
+            <div
+              key={s}
+              className={`px-3 py-2 text-sm hover:bg-slate-50 cursor-pointer ${s === value ? "bg-brand-50 text-brand-700" : ""}`}
+              onClick={() => { onChange(s); setOpen(false); setSearch(""); }}
+            >
+              {s}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function datePreset(key) {
   const now = new Date();

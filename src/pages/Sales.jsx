@@ -37,7 +37,7 @@ export default function Sales() {
     let lineCount = 10; // header block + invoice/customer/date + separators
     const wrappedNames = sale.items.map((it) => estimate.splitTextToSize(it.productName, CONTENT_WIDTH));
     wrappedNames.forEach((lines) => { lineCount += lines.length + 1; });
-    lineCount += 6; // totals + paid/due + footer
+    lineCount += 7; // totals + paid/due + footer (GST split into CGST+SGST adds a line)
 
     const doc = new jsPDF({ unit: "mm", format: [PAGE_WIDTH, lineCount * LINE + MARGIN * 2] });
 
@@ -60,7 +60,14 @@ export default function Sales() {
 
     dashLine(doc, y); y += LINE;
     doc.text(`Subtotal:`, MARGIN, y); doc.text(String(sale.subtotal), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
-    doc.text(`GST:`, MARGIN, y); doc.text(String(sale.gst), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
+    if (Number(sale.igst) > 0) {
+      const igstRate = sale.subtotal > 0 ? (sale.igst / sale.subtotal) * 100 : 0;
+      doc.text(`IGST (${igstRate.toFixed(2)}%):`, MARGIN, y); doc.text(Number(sale.igst).toFixed(2), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
+    } else {
+      const cgstRate = sale.subtotal > 0 ? (sale.cgst / sale.subtotal) * 100 : 0;
+      doc.text(`CGST (${cgstRate.toFixed(2)}%):`, MARGIN, y); doc.text(Number(sale.cgst).toFixed(2), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
+      doc.text(`SGST (${cgstRate.toFixed(2)}%):`, MARGIN, y); doc.text(Number(sale.sgst).toFixed(2), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
+    }
     doc.setFontSize(10);
     doc.text(`Total:`, MARGIN, y); doc.text(`Rs. ${sale.total}`, PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE + 1;
     doc.setFontSize(8);
@@ -150,7 +157,14 @@ export default function Sales() {
           </table>
           <div className="text-sm space-y-1">
             <div className="flex justify-between"><span>Subtotal</span><span>{money(view.subtotal)}</span></div>
-            <div className="flex justify-between"><span>GST</span><span>{money(view.gst)}</span></div>
+            {Number(view.igst) > 0 ? (
+              <div className="flex justify-between"><span>IGST ({(view.subtotal > 0 ? (view.igst / view.subtotal) * 100 : 0).toFixed(2)}%)</span><span>{money(view.igst)}</span></div>
+            ) : (
+              <>
+                <div className="flex justify-between"><span>CGST ({(view.subtotal > 0 ? (view.cgst / view.subtotal) * 100 : 0).toFixed(2)}%)</span><span>{money(view.cgst)}</span></div>
+                <div className="flex justify-between"><span>SGST ({(view.subtotal > 0 ? (view.sgst / view.subtotal) * 100 : 0).toFixed(2)}%)</span><span>{money(view.sgst)}</span></div>
+              </>
+            )}
             <div className="flex justify-between font-semibold"><span>Total</span><span>{money(view.total)}</span></div>
             <div className="flex justify-between"><span>Paid</span><span>{money(view.amountPaid)}</span></div>
             <div className="flex justify-between"><span>Due</span><span>{money(view.remaining)}</span></div>

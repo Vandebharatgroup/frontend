@@ -4,9 +4,9 @@ import { ProductsService } from "../services/products.service.js";
 import { CustomersService } from "../services/customers.service.js";
 import { SettingsService } from "../services/settings.service.js";
 import { SalesService } from "../services/sales.service.js";
-import { PageHeader, Modal, Empty } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, StateSelect } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
-import { Search, Trash2, Plus, Minus, UserPlus, Printer } from "lucide-react";
+import { Search, Trash2, Plus, Minus, UserPlus, Printer, PackagePlus, Pencil } from "lucide-react";
 import { jsPDF } from "jspdf";
 import { openPdfForPrint } from "../pdfPrint.js";
 
@@ -22,6 +22,7 @@ export default function POS() {
   const [amountPaid, setAmountPaid] = useState("");
   const [err, setErr] = useState("");
   const [newCustomer, setNewCustomer] = useState(null);
+  const [customItem, setCustomItem] = useState(null);
   const [lastInvoice, setLastInvoice] = useState(null);
   const toast = useToast();
 
@@ -42,13 +43,44 @@ export default function POS() {
     });
     setQ("");
   };
-  const updateQty = (i, delta) => setCart((c) => c.map((x, idx) => idx === i ? { ...x, qty: Math.max(1, Math.min(x.qty + delta, x.stock)) } : x));
+  const updateQty = (i, delta) => setCart((c) => c.map((x, idx) => idx === i ? { ...x, qty: Math.max(1, x.isCustom ? x.qty + delta : Math.min(x.qty + delta, x.stock)) } : x));
   const removeFromCart = (i) => setCart((c) => c.filter((_, idx) => idx !== i));
+
+  const editCustomItem = (i) => {
+    const c = cart[i];
+    setCustomItem({ editIndex: i, name: c.name, qty: c.qty, rate: c.rate, gstRate: c.gstRate });
+  };
+
+  const addCustomItem = () => {
+    if (!customItem.name.trim()) return toast.error("Item Name is required");
+    if (!customItem.qty || Number(customItem.qty) <= 0) return toast.error("Qty is required");
+    if (customItem.rate === "" || Number(customItem.rate) <= 0) return toast.error("Rate is required");
+    if (customItem.gstRate === "" || Number(customItem.gstRate) < 0) return toast.error("GST % is required");
+    const item = {
+      productId: null, name: customItem.name, qty: Number(customItem.qty),
+      rate: Number(customItem.rate), gstRate: Number(customItem.gstRate),
+      stock: Infinity, isCustom: true, imei: null,
+    };
+    if (customItem.editIndex !== undefined) {
+      setCart((c) => c.map((x, idx) => idx === customItem.editIndex ? item : x));
+    } else {
+      setCart((c) => [...c, item]);
+    }
+    setCustomItem(null);
+  };
 
   const subtotal = cart.reduce((s, x) => s + x.qty * x.rate, 0);
   const netSubtotal = subtotal - Number(discount || 0);
   const gst = cart.reduce((s, x) => s + Math.round(x.qty * x.rate * x.gstRate / 100), 0);
   const total = netSubtotal + gst;
+  // Blended rate across the bill (items can carry different GST%).
+  const effectiveGstRate = netSubtotal > 0 ? (gst / netSubtotal) * 100 : 0;
+  // Real CGST/SGST vs IGST split: IGST (undivided) when the selected
+  // customer's billing state differs from the business's home state,
+  // otherwise CGST+SGST split evenly - per Indian GST rules. A customer with
+  // no state on file is treated as intra-state (can't prove otherwise).
+  const selectedCustomer = customers.find((c) => c.id === customerId);
+  const isInterstate = !!(selectedCustomer?.state && settings.state && selectedCustomer.state.trim().toLowerCase() !== settings.state.trim().toLowerCase());
 
   const resetSale = () => { setCart([]); setDiscount(0); setAmountPaid(""); setCustomerId(""); };
 
@@ -58,7 +90,11 @@ export default function POS() {
     if (cart.length === 0) return setErr("Cart is empty.");
     try {
       const sale = await SalesService.create({
-        customerId, items: cart.map((c) => ({ productId: c.productId, qty: c.qty, rate: c.rate, imei: c.imei })),
+        customerId,
+        items: cart.map((c) => ({
+          productId: c.productId, qty: c.qty, rate: c.rate, gstRate: c.gstRate, imei: c.imei,
+          ...(c.isCustom ? { name: c.name } : {}),
+        })),
         discount: Number(discount || 0), amountPaid: amountPaid === "" ? total : Number(amountPaid), paymentMethod
       });
       setLastInvoice(sale);
@@ -139,7 +175,14 @@ export default function POS() {
     dashedLine();
     row("Subtotal", Number(sale.subtotal).toFixed(2));
     if (sale.discount) row("Discount", `-${Number(sale.discount).toFixed(2)}`);
-    row("GST", Number(sale.gst).toFixed(2));
+    if (Number(sale.igst) > 0) {
+      const igstRate = sale.subtotal > 0 ? (sale.igst / sale.subtotal) * 100 : 0;
+      row(`IGST (${igstRate.toFixed(2)}%)`, Number(sale.igst).toFixed(2));
+    } else {
+      const cgstRate = sale.subtotal > 0 ? (sale.cgst / sale.subtotal) * 100 : 0;
+      row(`CGST (${cgstRate.toFixed(2)}%)`, Number(sale.cgst).toFixed(2));
+      row(`SGST (${cgstRate.toFixed(2)}%)`, Number(sale.sgst).toFixed(2));
+    }
     dashedLine();
     row("TOTAL", `Rs. ${Number(sale.total).toFixed(2)}`, 10, true);
     y += 1;
@@ -169,29 +212,38 @@ export default function POS() {
       {err && <div className="bg-red-50 text-red-600 text-sm p-2 rounded mb-3">{err}</div>}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 card">
-          <div className="relative mb-3">
-            <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
-            <input className="input pl-8" placeholder="Search by name, SKU, barcode, model, IMEI..." value={q} onChange={(e) => setQ(e.target.value)} />
-            {results.length > 0 && (
-              <div className="absolute z-10 bg-white border border-slate-200 rounded-lg shadow-lg w-full mt-1 max-h-72 overflow-y-auto">
-                {results.map((p) => (
-                  <div key={p.id} className="flex justify-between px-3 py-2 hover:bg-slate-50 cursor-pointer text-sm" onClick={() => addToCart(p)}>
-                    <span>{p.name} <span className="text-slate-400">({p.currentStock} in stock)</span></span>
-                    <span className="font-medium">{money(p.sellingPrice)}</span>
-                  </div>
-                ))}
-              </div>
-            )}
+          <div className="flex gap-2 mb-3">
+            <div className="relative flex-1">
+              <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
+              <input className="input pl-8" placeholder="Search by name, SKU, barcode, model, IMEI..." value={q} onChange={(e) => setQ(e.target.value)} />
+              {results.length > 0 && (
+                <div className="absolute z-10 bg-white border border-slate-200 rounded-lg shadow-lg w-full mt-1 max-h-72 overflow-y-auto">
+                  {results.map((p) => (
+                    <div key={p.id} className="flex justify-between px-3 py-2 hover:bg-slate-50 cursor-pointer text-sm" onClick={() => addToCart(p)}>
+                      <span>{p.name} <span className="text-slate-400">({p.currentStock} in stock)</span></span>
+                      <span className="font-medium">{money(p.sellingPrice)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <button className="btn-secondary whitespace-nowrap" onClick={() => setCustomItem({ name: "", qty: 1, rate: 0, gstRate: 18 })}>
+              <PackagePlus size={16} />Add Custom Item
+            </button>
           </div>
 
           {cart.length === 0 ? <Empty text="Cart is empty. Search products to add." /> : (
             <div className="overflow-x-auto">
             <table className="data-table">
-              <thead><tr><th>Item</th><th>Rate</th><th>Qty</th><th>Amount</th><th></th></tr></thead>
+              <thead><tr><th>Item</th><th>Rate</th><th>Qty</th><th>GST%</th><th>Amount</th><th></th></tr></thead>
               <tbody>
                 {cart.map((c, i) => (
                   <tr key={i}>
-                    <td>{c.name}{c.imei && <div className="text-xs text-slate-400">IMEI: {c.imei}</div>}</td>
+                    <td>
+                      {c.name}
+                      {c.isCustom && <span className="text-xs text-amber-500 ml-1">(custom)</span>}
+                      {c.imei && <div className="text-xs text-slate-400">IMEI: {c.imei}</div>}
+                    </td>
                     <td>{money(c.rate)}</td>
                     <td>
                       <div className="flex items-center gap-1">
@@ -200,8 +252,12 @@ export default function POS() {
                         <button onClick={() => updateQty(i, 1)} className="btn-secondary px-1.5 py-0.5"><Plus size={12} /></button>
                       </div>
                     </td>
+                    <td>{c.gstRate}%</td>
                     <td>{money(c.qty * c.rate)}</td>
-                    <td><button onClick={() => removeFromCart(i)} className="text-red-500"><Trash2 size={15} /></button></td>
+                    <td className="whitespace-nowrap">
+                      {c.isCustom && <button onClick={() => editCustomItem(i)} className="text-slate-400 hover:text-brand-600 mr-2"><Pencil size={15} /></button>}
+                      <button onClick={() => removeFromCart(i)} className="text-red-500"><Trash2 size={15} /></button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -217,7 +273,7 @@ export default function POS() {
               <option value="">Select customer</option>
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.phone})</option>)}
             </select>
-            <button className="btn-secondary" onClick={() => setNewCustomer({ name: "", phone: "", email: "", group: "Retail" })}><UserPlus size={16} /></button>
+            <button className="btn-secondary" onClick={() => setNewCustomer({ name: "", phone: "", email: "", state: "", group: "Retail" })}><UserPlus size={16} /></button>
           </div>
 
           <label className="label">Discount (₹)</label>
@@ -233,7 +289,14 @@ export default function POS() {
 
           <div className="border-t border-slate-100 pt-3 text-sm space-y-1">
             <div className="flex justify-between"><span>Subtotal</span><span>{money(netSubtotal)}</span></div>
-            <div className="flex justify-between"><span>GST</span><span>{money(gst)}</span></div>
+            {isInterstate ? (
+              <div className="flex justify-between"><span>IGST ({effectiveGstRate.toFixed(2)}%)</span><span>{money(gst)}</span></div>
+            ) : (
+              <>
+                <div className="flex justify-between"><span>CGST ({(effectiveGstRate / 2).toFixed(2)}%)</span><span>{money(gst / 2)}</span></div>
+                <div className="flex justify-between"><span>SGST ({(effectiveGstRate / 2).toFixed(2)}%)</span><span>{money(gst / 2)}</span></div>
+              </>
+            )}
             <div className="flex justify-between font-semibold text-base"><span>Total</span><span>{money(total)}</span></div>
           </div>
           <button className="btn-primary w-full justify-center mt-4" onClick={checkout}>Complete Sale</button>
@@ -247,8 +310,25 @@ export default function POS() {
           <label className="label">Phone</label>
           <input className="input mb-3" value={newCustomer.phone} onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })} />
           <label className="label">Email</label>
-          <input className="input mb-4" value={newCustomer.email} onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })} />
+          <input className="input mb-3" value={newCustomer.email} onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })} />
+          <label className="label">State (for GST)</label>
+          <div className="mb-1"><StateSelect value={newCustomer.state} onChange={(v) => setNewCustomer({ ...newCustomer, state: v })} /></div>
+          <p className="text-xs text-slate-400 mb-4">Same state as your shop = CGST+SGST. Different state = IGST.</p>
           <button className="btn-primary w-full justify-center" onClick={saveNewCustomer}>Save Customer</button>
+        </Modal>
+      )}
+
+      {customItem && (
+        <Modal title={customItem.editIndex !== undefined ? "Edit Custom Item" : "Add Custom Item"} onClose={() => setCustomItem(null)}>
+          <p className="text-xs text-slate-400 mb-3">For items not in your inventory - won't affect stock.</p>
+          <label className="label">Item Name <span className="text-red-500">*</span></label>
+          <input className="input mb-3" value={customItem.name} onChange={(e) => setCustomItem({ ...customItem, name: e.target.value })} />
+          <div className="grid grid-cols-3 gap-3 mb-4">
+            <div><label className="label">Qty <span className="text-red-500">*</span></label><input type="number" className="input" value={customItem.qty} onChange={(e) => setCustomItem({ ...customItem, qty: e.target.value })} /></div>
+            <div><label className="label">Rate (₹) <span className="text-red-500">*</span></label><input type="number" step="0.01" className="input" value={customItem.rate} onChange={(e) => setCustomItem({ ...customItem, rate: e.target.value })} /></div>
+            <div><label className="label">GST % <span className="text-red-500">*</span></label><input type="number" step="0.01" className="input" value={customItem.gstRate} onChange={(e) => setCustomItem({ ...customItem, gstRate: e.target.value })} /></div>
+          </div>
+          <button className="btn-primary w-full justify-center" onClick={addCustomItem}>{customItem.editIndex !== undefined ? "Save Changes" : "Add to Bill"}</button>
         </Modal>
       )}
 

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { money, fmtDate } from "../api.js";
 import { CustomersService } from "../services/customers.service.js";
 import { SalesService } from "../services/sales.service.js";
-import { PageHeader, Modal, Empty, Badge, Pagination, usePagination } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, StateSelect } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
 import { Plus, Trash2, Pencil, Search } from "lucide-react";
@@ -95,6 +95,11 @@ export default function Customers() {
             </div>
             <div className="col-span-2"><label className="label">Billing Address</label><input className="input" value={modal.billingAddress} onChange={(e) => setModal({ ...modal, billingAddress: e.target.value })} /></div>
             <div><label className="label">City</label><input className="input" value={modal.city} onChange={(e) => setModal({ ...modal, city: e.target.value })} /></div>
+            <div>
+              <label className="label">State (for GST)</label>
+              <StateSelect value={modal.state} onChange={(v) => setModal({ ...modal, state: v })} />
+              <p className="text-xs text-slate-400 mt-1">Same state as your shop = CGST+SGST. Different state = IGST.</p>
+            </div>
             <div><label className="label">Credit Limit</label><input type="number" className="input" value={modal.creditLimit} onChange={(e) => setModal({ ...modal, creditLimit: +e.target.value })} /></div>
           </div>
           <button className="btn-primary w-full justify-center mt-4" onClick={save}>Save</button>

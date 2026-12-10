@@ -31,7 +31,7 @@ export default function App() {
     <Suspense fallback={null}>
       <Routes>
         <Route path="/" element={<Landing />} />
-        <Route path="/admin/login" element={<CatalogAdminLogin />} />
+        <Route path="/admin/mandeep" element={<CatalogAdminLogin />} />
         <Route path="/admin" element={<RequireCatalogAuth><CatalogAdmin /></RequireCatalogAuth>} />
 
         <Route path="/erp" element={<RequireCatalogAuth><Layout /></RequireCatalogAuth>}>

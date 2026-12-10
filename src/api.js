@@ -15,7 +15,7 @@ async function request(path, options = {}) {
     // catalog admin, so clearing it here and sending the user back to sign in
     // is correct for either area.
     setCatalogToken(null);
-    window.location.href = "/admin/login";
+    window.location.href = "/admin/mandeep";
     throw new Error("Not authenticated");
   }
   const data = await res.json().catch(() => ({}));

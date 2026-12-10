@@ -34,7 +34,7 @@ export default function Layout() {
   const navigate = useNavigate();
   const isCatalogAdmin = !!getCatalogToken();
 
-  const logout = () => { CatalogAuthService.logout(); navigate("/admin/login"); };
+  const logout = () => { CatalogAuthService.logout(); navigate("/admin/mandeep"); };
 
   return (
     <div className="flex h-screen overflow-hidden relative">

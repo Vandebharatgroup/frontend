@@ -8,6 +8,7 @@ import { PageHeader, Modal, Empty } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { Search, Trash2, Plus, Minus, UserPlus, Printer } from "lucide-react";
 import { jsPDF } from "jspdf";
+import { openPdfForPrint } from "../pdfPrint.js";
 
 export default function POS() {
   const [products, setProducts] = useState([]);
@@ -159,7 +160,7 @@ export default function POS() {
     const measured = renderReceipt(new jsPDF({ unit: "mm", format: [W, 1000] }), sale);
     const doc = new jsPDF({ unit: "mm", format: [W, measured] });
     renderReceipt(doc, sale);
-    doc.save(`${sale.invoiceNo}.pdf`);
+    openPdfForPrint(doc, `${sale.invoiceNo}.pdf`);
   };
 
   return (
@@ -255,7 +256,7 @@ export default function POS() {
         <Modal title="Sale Completed" onClose={() => setLastInvoice(null)}>
           <p className="text-sm mb-1">Invoice <b>{lastInvoice.invoiceNo}</b> created successfully.</p>
           <p className="text-sm mb-4">Total: {money(lastInvoice.total)} | Paid: {money(lastInvoice.amountPaid)} | Due: {money(lastInvoice.remaining)}</p>
-          <button className="btn-primary w-full justify-center" onClick={() => printPdf(lastInvoice)}><Printer size={16} />Download PDF Invoice</button>
+          <button className="btn-primary w-full justify-center" onClick={() => printPdf(lastInvoice)}><Printer size={16} />Print / Download Invoice</button>
         </Modal>
       )}
     </div>

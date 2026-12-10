@@ -5,8 +5,9 @@ import { SettingsService } from "../services/settings.service.js";
 import { PageHeader, Modal, Empty, Badge, Pagination, usePagination } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
-import { Search, RotateCcw, Download, Trash2 } from "lucide-react";
+import { Search, RotateCcw, Printer, Trash2 } from "lucide-react";
 import { jsPDF } from "jspdf";
+import { openPdfForPrint } from "../pdfPrint.js";
 
 export default function Sales() {
   const [list, setList] = useState([]);
@@ -69,7 +70,7 @@ export default function Sales() {
     dashLine(doc, y); y += LINE;
     center(doc, "Thank you for your business!", y);
 
-    doc.save(`${sale.invoiceNo}.pdf`);
+    openPdfForPrint(doc, `${sale.invoiceNo}.pdf`);
   };
 
   const filtered = useMemo(() => list.filter((s) =>
@@ -118,7 +119,7 @@ export default function Sales() {
                     <td>{s.remaining > 0 ? <Badge text={money(s.remaining)} color="red" /> : <Badge text="Paid" color="green" />}</td>
                     <td><Badge text={s.status} color={s.status === "return" ? "amber" : "blue"} /></td>
                     <td className="whitespace-nowrap">
-                      <button onClick={() => downloadPdf(s)} className="text-slate-400 hover:text-brand-600 mr-2" title="Download PDF Invoice"><Download size={15} /></button>
+                      <button onClick={() => downloadPdf(s)} className="text-slate-400 hover:text-brand-600 mr-2" title="Print / Download Invoice"><Printer size={15} /></button>
                       {s.status === "completed" && <button onClick={() => doReturn(s.id)} className="text-slate-400 hover:text-red-600 mr-2" title="Return"><RotateCcw size={15} /></button>}
                       {s.amountPaid > 0 ? (
                         <span className="text-slate-300 cursor-not-allowed" title="Cannot delete - payment already recorded, use Return instead"><Trash2 size={15} /></span>
@@ -154,7 +155,7 @@ export default function Sales() {
             <div className="flex justify-between"><span>Paid</span><span>{money(view.amountPaid)}</span></div>
             <div className="flex justify-between"><span>Due</span><span>{money(view.remaining)}</span></div>
           </div>
-          <button className="btn-primary w-full justify-center mt-4" onClick={() => downloadPdf(view)}><Download size={16} />Download PDF Invoice</button>
+          <button className="btn-primary w-full justify-center mt-4" onClick={() => downloadPdf(view)}><Printer size={16} />Print / Download Invoice</button>
         </Modal>
       )}
     </div>

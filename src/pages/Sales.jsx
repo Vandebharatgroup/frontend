@@ -1,0 +1,146 @@
+import { useEffect, useMemo, useState } from "react";
+import { money, fmtDate } from "../api.js";
+import { SalesService } from "../services/sales.service.js";
+import { SettingsService } from "../services/settings.service.js";
+import { PageHeader, Modal, Empty, Badge, Pagination, usePagination } from "../components/Common.jsx";
+import { useToast } from "../components/Toast.jsx";
+import { useConfirm } from "../components/ConfirmDialog.jsx";
+import { Search, RotateCcw, Download } from "lucide-react";
+import { jsPDF } from "jspdf";
+
+export default function Sales() {
+  const [list, setList] = useState([]);
+  const [q, setQ] = useState("");
+  const [view, setView] = useState(null);
+  const [settings, setSettings] = useState({});
+  const toast = useToast();
+  const confirm = useConfirm();
+
+  const load = () => SalesService.getAll().then((d) => setList([...d].reverse()));
+  useEffect(() => { load(); SettingsService.get().then(setSettings); }, []);
+
+  // 80mm thermal-printer receipt layout (RETSOL RTP-82UE and similar), not
+  // an A4 invoice - narrow page width with a dynamically computed height so
+  // it prints on a continuous paper roll without blank trailing space.
+  const downloadPdf = (sale) => {
+    const PAGE_WIDTH = 80;
+    const MARGIN = 4;
+    const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
+    const LINE = 4.5;
+    const center = (doc, text, y) => doc.text(text, PAGE_WIDTH / 2, y, { align: "center" });
+    const dashLine = (doc, y) => doc.text("-".repeat(40), MARGIN, y);
+
+    // Pre-measure every line so the page height matches the content exactly.
+    const estimate = new jsPDF({ unit: "mm", format: [PAGE_WIDTH, 1000] });
+    estimate.setFontSize(8);
+    let lineCount = 10; // header block + invoice/customer/date + separators
+    const wrappedNames = sale.items.map((it) => estimate.splitTextToSize(it.productName, CONTENT_WIDTH));
+    wrappedNames.forEach((lines) => { lineCount += lines.length + 1; });
+    lineCount += 6; // totals + paid/due + footer
+
+    const doc = new jsPDF({ unit: "mm", format: [PAGE_WIDTH, lineCount * LINE + MARGIN * 2] });
+
+    let y = MARGIN + 3;
+    doc.setFontSize(11); center(doc, settings.businessName || "Shop", y); y += LINE + 1;
+    doc.setFontSize(8);
+    if (settings.address) { center(doc, settings.address, y); y += LINE; }
+    center(doc, `GSTIN: ${settings.gstin || "-"}  Ph: ${settings.phone || "-"}`, y); y += LINE + 1;
+    dashLine(doc, y); y += LINE;
+
+    doc.text(`Invoice: ${sale.invoiceNo}`, MARGIN, y); y += LINE;
+    doc.text(`Date: ${sale.date}`, MARGIN, y); y += LINE;
+    doc.text(`Customer: ${sale.customerName}`, MARGIN, y); y += LINE + 1;
+    dashLine(doc, y); y += LINE;
+
+    sale.items.forEach((it, i) => {
+      wrappedNames[i].forEach((line) => { doc.text(line, MARGIN, y); y += LINE; });
+      doc.text(`${it.qty} x ${it.rate} = ${it.qty * it.rate}`, MARGIN, y); y += LINE;
+    });
+
+    dashLine(doc, y); y += LINE;
+    doc.text(`Subtotal:`, MARGIN, y); doc.text(String(sale.subtotal), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
+    doc.text(`GST:`, MARGIN, y); doc.text(String(sale.gst), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
+    doc.setFontSize(10);
+    doc.text(`Total:`, MARGIN, y); doc.text(`Rs. ${sale.total}`, PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE + 1;
+    doc.setFontSize(8);
+    doc.text(`Paid:`, MARGIN, y); doc.text(String(sale.amountPaid), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
+    doc.text(`Balance Due:`, MARGIN, y); doc.text(String(sale.remaining), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE + 1;
+
+    dashLine(doc, y); y += LINE;
+    center(doc, "Thank you for your business!", y);
+
+    doc.save(`${sale.invoiceNo}.pdf`);
+  };
+
+  const filtered = useMemo(() => list.filter((s) =>
+    !q || [s.invoiceNo, s.customerName].join(" ").toLowerCase().includes(q.toLowerCase())
+  ), [list, q]);
+  const { page, setPage, totalPages, pageItems, total, start } = usePagination(filtered);
+
+  const doReturn = async (id) => {
+    if (!(await confirm("Process a full return for this sale? Stock will be restored.", "Confirm Sales Return"))) return;
+    await SalesService.returnSale(id);
+    toast.success("Return processed and stock restored");
+    load();
+  };
+
+  return (
+    <div>
+      <PageHeader title="Sales History" />
+      <div className="relative max-w-sm mb-4">
+        <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
+        <input className="input pl-8" placeholder="Search invoice or customer..." value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      <div className="card overflow-x-auto">
+        {filtered.length === 0 ? <Empty text="No sales found." /> : (
+          <>
+            <table className="data-table">
+              <thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Total</th><th>Paid</th><th>Due</th><th>Status</th><th></th></tr></thead>
+              <tbody>
+                {pageItems.map((s) => (
+                  <tr key={s.id}>
+                    <td className="font-medium cursor-pointer text-brand-600" onClick={() => setView(s)}>{s.invoiceNo}</td>
+                    <td>{s.customerName}</td>
+                    <td>{fmtDate(s.date)}</td>
+                    <td>{money(s.total)}</td>
+                    <td>{money(s.amountPaid)}</td>
+                    <td>{s.remaining > 0 ? <Badge text={money(s.remaining)} color="red" /> : <Badge text="Paid" color="green" />}</td>
+                    <td><Badge text={s.status} color={s.status === "return" ? "amber" : "blue"} /></td>
+                    <td className="whitespace-nowrap">
+                      <button onClick={() => downloadPdf(s)} className="text-slate-400 hover:text-brand-600 mr-2" title="Download PDF Invoice"><Download size={15} /></button>
+                      {s.status === "completed" && <button onClick={() => doReturn(s.id)} className="text-slate-400 hover:text-red-600" title="Return"><RotateCcw size={15} /></button>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={10} start={start} />
+          </>
+        )}
+      </div>
+
+      {view && (
+        <Modal title={`Invoice ${view.invoiceNo}`} onClose={() => setView(null)}>
+          <p className="text-sm mb-1"><b>Customer:</b> {view.customerName}</p>
+          <p className="text-sm mb-3"><b>Date:</b> {fmtDate(view.date)}</p>
+          <table className="data-table mb-3">
+            <thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
+            <tbody>
+              {view.items.map((it, i) => (
+                <tr key={i}><td>{it.productName}{it.imei && <div className="text-xs text-slate-400">IMEI: {it.imei}</div>}</td><td>{it.qty}</td><td>{money(it.rate)}</td><td>{money(it.qty * it.rate)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="text-sm space-y-1">
+            <div className="flex justify-between"><span>Subtotal</span><span>{money(view.subtotal)}</span></div>
+            <div className="flex justify-between"><span>GST</span><span>{money(view.gst)}</span></div>
+            <div className="flex justify-between font-semibold"><span>Total</span><span>{money(view.total)}</span></div>
+            <div className="flex justify-between"><span>Paid</span><span>{money(view.amountPaid)}</span></div>
+            <div className="flex justify-between"><span>Due</span><span>{money(view.remaining)}</span></div>
+          </div>
+          <button className="btn-primary w-full justify-center mt-4" onClick={() => downloadPdf(view)}><Download size={16} />Download PDF Invoice</button>
+        </Modal>
+      )}
+    </div>
+  );
+}

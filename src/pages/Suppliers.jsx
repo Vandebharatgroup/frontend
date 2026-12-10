@@ -7,7 +7,7 @@ import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
 import { Plus, Trash2, Pencil, Search } from "lucide-react";
 
-const empty = { name: "", contactPerson: "", phone: "", altPhone: "", email: "", gstin: "", address: "", openingBalance: 0, paymentTerms: "Net 15", notes: "" };
+const empty = { name: "", contactPerson: "", phone: "", altPhone: "", email: "", gstin: "", address: "", openingBalance: 0, notes: "" };
 
 export default function Suppliers() {
   const [list, setList] = useState([]);
@@ -87,7 +87,6 @@ export default function Suppliers() {
             <div><label className="label">Email</label><input className="input" value={modal.email} onChange={(e) => setModal({ ...modal, email: e.target.value })} /></div>
             <div><label className="label">GSTIN</label><input className="input" value={modal.gstin} onChange={(e) => setModal({ ...modal, gstin: e.target.value })} /></div>
             <div className="col-span-2"><label className="label">Address</label><input className="input" value={modal.address} onChange={(e) => setModal({ ...modal, address: e.target.value })} /></div>
-            <div><label className="label">Payment Terms</label><input className="input" value={modal.paymentTerms} onChange={(e) => setModal({ ...modal, paymentTerms: e.target.value })} /></div>
           </div>
           <button className="btn-primary w-full justify-center mt-4" onClick={save}>Save</button>
         </Modal>

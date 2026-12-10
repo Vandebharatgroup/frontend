@@ -5,7 +5,7 @@ import { SettingsService } from "../services/settings.service.js";
 import { PageHeader, Modal, Empty, Badge, Pagination, usePagination } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
-import { Search, RotateCcw, Download } from "lucide-react";
+import { Search, RotateCcw, Download, Trash2 } from "lucide-react";
 import { jsPDF } from "jspdf";
 
 export default function Sales() {
@@ -84,6 +84,17 @@ export default function Sales() {
     load();
   };
 
+  const remove = async (s) => {
+    if (s.amountPaid > 0) {
+      toast.error("Cannot delete a sale that already has a payment recorded. Use Return instead.");
+      return;
+    }
+    if (!(await confirm("Delete this sale? This cannot be undone.", "Confirm Delete"))) return;
+    await SalesService.remove(s.id);
+    toast.success("Sale deleted");
+    load();
+  };
+
   return (
     <div>
       <PageHeader title="Sales History" />
@@ -108,7 +119,12 @@ export default function Sales() {
                     <td><Badge text={s.status} color={s.status === "return" ? "amber" : "blue"} /></td>
                     <td className="whitespace-nowrap">
                       <button onClick={() => downloadPdf(s)} className="text-slate-400 hover:text-brand-600 mr-2" title="Download PDF Invoice"><Download size={15} /></button>
-                      {s.status === "completed" && <button onClick={() => doReturn(s.id)} className="text-slate-400 hover:text-red-600" title="Return"><RotateCcw size={15} /></button>}
+                      {s.status === "completed" && <button onClick={() => doReturn(s.id)} className="text-slate-400 hover:text-red-600 mr-2" title="Return"><RotateCcw size={15} /></button>}
+                      {s.amountPaid > 0 ? (
+                        <span className="text-slate-300 cursor-not-allowed" title="Cannot delete - payment already recorded, use Return instead"><Trash2 size={15} /></span>
+                      ) : (
+                        <button onClick={() => remove(s)} className="text-slate-400 hover:text-red-600" title="Delete"><Trash2 size={15} /></button>
+                      )}
                     </td>
                   </tr>
                 ))}

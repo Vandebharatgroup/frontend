@@ -51,8 +51,13 @@ export default function Products() {
     } catch (e) { setErr(e.message); toast.error(e.message); }
   };
   const remove = async (id) => {
-    if (await confirm("Delete this product? This cannot be undone.")) {
-      await ProductsService.remove(id); toast.success("Product deleted"); load();
+    if (!(await confirm("Delete this product? This cannot be undone."))) return;
+    try {
+      await ProductsService.remove(id);
+      toast.success("Product deleted");
+      load();
+    } catch (e) {
+      toast.error(e.message);
     }
   };
 

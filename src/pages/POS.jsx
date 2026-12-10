@@ -105,6 +105,8 @@ export default function POS() {
   };
 
   const saveNewCustomer = async () => {
+    if (!newCustomer.name.trim()) return toast.error("Name is required");
+    if (!newCustomer.state) return toast.error("State is required");
     try {
       const c = await CustomersService.create(newCustomer);
       setCustomers((prev) => [...prev, c]);
@@ -305,13 +307,13 @@ export default function POS() {
 
       {newCustomer && (
         <Modal title="New Customer" onClose={() => setNewCustomer(null)}>
-          <label className="label">Name</label>
+          <label className="label">Name <span className="text-red-500">*</span></label>
           <input className="input mb-3" value={newCustomer.name} onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })} />
           <label className="label">Phone</label>
           <input className="input mb-3" value={newCustomer.phone} onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })} />
           <label className="label">Email</label>
           <input className="input mb-3" value={newCustomer.email} onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })} />
-          <label className="label">State (for GST)</label>
+          <label className="label">State (for GST) <span className="text-red-500">*</span></label>
           <div className="mb-1"><StateSelect value={newCustomer.state} onChange={(v) => setNewCustomer({ ...newCustomer, state: v })} /></div>
           <p className="text-xs text-slate-400 mb-4">Same state as your shop = CGST+SGST. Different state = IGST.</p>
           <button className="btn-primary w-full justify-center" onClick={saveNewCustomer}>Save Customer</button>

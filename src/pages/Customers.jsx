@@ -32,7 +32,8 @@ export default function Customers() {
   };
 
   const save = async () => {
-    if (!modal.name?.trim()) return;
+    if (!modal.name?.trim()) return toast.error("Name is required");
+    if (!modal.state) return toast.error("State is required");
     try {
       if (modal.id) await CustomersService.update(modal.id, modal); else await CustomersService.create(modal);
       toast.success(modal.id ? "Customer updated" : "Customer added");
@@ -84,7 +85,7 @@ export default function Customers() {
       {modal && (
         <Modal title={modal.id ? "Edit Customer" : "Add Customer"} onClose={() => setModal(null)}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="col-span-2"><label className="label">Name</label><input className="input" value={modal.name} onChange={(e) => setModal({ ...modal, name: e.target.value })} /></div>
+            <div className="col-span-2"><label className="label">Name <span className="text-red-500">*</span></label><input className="input" value={modal.name} onChange={(e) => setModal({ ...modal, name: e.target.value })} /></div>
             <div><label className="label">Phone</label><input className="input" value={modal.phone} onChange={(e) => setModal({ ...modal, phone: e.target.value })} /></div>
             <div><label className="label">Email</label><input className="input" value={modal.email} onChange={(e) => setModal({ ...modal, email: e.target.value })} /></div>
             <div><label className="label">GSTIN</label><input className="input" value={modal.gstin} onChange={(e) => setModal({ ...modal, gstin: e.target.value })} /></div>
@@ -96,7 +97,7 @@ export default function Customers() {
             <div className="col-span-2"><label className="label">Billing Address</label><input className="input" value={modal.billingAddress} onChange={(e) => setModal({ ...modal, billingAddress: e.target.value })} /></div>
             <div><label className="label">City</label><input className="input" value={modal.city} onChange={(e) => setModal({ ...modal, city: e.target.value })} /></div>
             <div>
-              <label className="label">State (for GST)</label>
+              <label className="label">State (for GST) <span className="text-red-500">*</span></label>
               <StateSelect value={modal.state} onChange={(v) => setModal({ ...modal, state: v })} />
               <p className="text-xs text-slate-400 mt-1">Same state as your shop = CGST+SGST. Different state = IGST.</p>
             </div>

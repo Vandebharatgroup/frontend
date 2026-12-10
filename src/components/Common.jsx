@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, ChevronDown, Search } from "lucide-react";
 import { INDIAN_STATES } from "../constants/indianStates.js";
 
@@ -9,29 +10,65 @@ const lastDayOfMonth = (y, m) => new Date(y, m, 0).getDate();
 // Replaces a plain native <select> for the 35-entry state list - the OS's
 // own dropdown list renders inconsistently across browsers (odd scrollbar,
 // clips oddly over modals), so this styles the whole thing ourselves and
-// adds a search box since the list is long.
+// adds a search box since the list is long. The panel renders through a
+// portal into document.body with fixed positioning computed from the
+// trigger button, so it's never clipped by a modal's overflow:hidden/auto,
+// and flips above the trigger when there isn't room below.
 export function StateSelect({ value, onChange, placeholder = "Select state" }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const ref = useRef(null);
+  const [pos, setPos] = useState(null);
+  const btnRef = useRef(null);
+  const panelRef = useRef(null);
+
+  const computePos = () => {
+    if (!btnRef.current) return;
+    const r = btnRef.current.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - r.bottom;
+    const spaceAbove = r.top;
+    const openUp = spaceBelow < 260 && spaceAbove > spaceBelow;
+    setPos({
+      left: r.left,
+      width: r.width,
+      ...(openUp
+        ? { bottom: window.innerHeight - r.top + 4, maxHeight: Math.max(160, spaceAbove - 20) }
+        : { top: r.bottom + 4, maxHeight: Math.max(160, spaceBelow - 20) }),
+    });
+  };
 
   useEffect(() => {
     if (!open) return;
-    const onClick = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    computePos();
+    const onClick = (e) => {
+      if (btnRef.current?.contains(e.target)) return;
+      if (panelRef.current?.contains(e.target)) return;
+      setOpen(false);
+    };
     document.addEventListener("mousedown", onClick);
-    return () => document.removeEventListener("mousedown", onClick);
+    window.addEventListener("scroll", computePos, true);
+    window.addEventListener("resize", computePos);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      window.removeEventListener("scroll", computePos, true);
+      window.removeEventListener("resize", computePos);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const filtered = INDIAN_STATES.filter((s) => s.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <div className="relative" ref={ref}>
-      <button type="button" className="input flex items-center justify-between text-left" onClick={() => setOpen((o) => !o)}>
+    <>
+      <button type="button" ref={btnRef} className="input flex items-center justify-between text-left" onClick={() => setOpen((o) => !o)}>
         <span className={value ? "" : "text-slate-400"}>{value || placeholder}</span>
         <ChevronDown size={15} className="text-slate-400 shrink-0" />
       </button>
-      {open && (
-        <div className="absolute z-20 bg-white border border-slate-200 rounded-lg shadow-lg w-full mt-1 max-h-60 overflow-y-auto">
+      {open && pos && createPortal(
+        <div
+          ref={panelRef}
+          style={{ position: "fixed", left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxHeight }}
+          className="z-[100] bg-white border border-slate-200 rounded-lg shadow-lg overflow-y-auto"
+        >
           <div className="p-2 sticky top-0 bg-white border-b border-slate-100">
             <input autoFocus className="input !py-1 text-sm" placeholder="Search state..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
@@ -48,9 +85,10 @@ export function StateSelect({ value, onChange, placeholder = "Select state" }) {
               {s}
             </div>
           ))}
-        </div>
+        </div>,
+        document.body
       )}
-    </div>
+    </>
   );
 }
 

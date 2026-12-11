@@ -38,11 +38,12 @@ export default function GST() {
 
       {!data ? <Empty text="Loading..." /> : (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-5">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 mb-5">
             <StatCard label="Taxable Value" value={money(data.totalTaxable)} />
             <StatCard label="Total GST Collected" value={money(data.totalGst)} color="blue" />
             <StatCard label="CGST" value={money(data.cgst)} />
             <StatCard label="SGST" value={money(data.sgst)} />
+            <StatCard label="IGST" value={money(data.igst)} />
           </div>
 
           <div className="card">

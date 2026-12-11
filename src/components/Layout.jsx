@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Boxes, Tags, ShoppingCart, ReceiptText, Users, Truck,
@@ -33,6 +33,11 @@ export default function Layout() {
   const [open, setOpen] = useState(() => typeof window !== "undefined" ? window.innerWidth >= 768 : true);
   const navigate = useNavigate();
   const isCatalogAdmin = !!getCatalogToken();
+
+  // The shell's <title> is the public storefront's SEO title by default -
+  // override it while inside the internal ERP so the browser tab/history
+  // don't show the shop's consumer-facing title for staff-only screens.
+  useEffect(() => { document.title = "MobileShop ERP"; }, []);
 
   const logout = () => { CatalogAuthService.logout(); navigate("/admin/mandeep"); };
 

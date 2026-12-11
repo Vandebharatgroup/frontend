@@ -12,6 +12,8 @@ import { Smartphone, Plus, Pencil, Trash2, ExternalLink, Search } from "lucide-r
 const TABS = ["Site Content", "Sections", "Products"];
 
 export default function CatalogAdmin() {
+  useEffect(() => { document.title = "Catalog Admin"; }, []);
+
   const [tab, setTab] = useState("Site Content");
   const [settings, setSettings] = useState(null);
   const [heroFile, setHeroFile] = useState(null);

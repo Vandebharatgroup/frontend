@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { money } from "../api.js";
 import { DashboardService } from "../services/dashboard.service.js";
-import { PageHeader, StatCard, Empty } from "../components/Common.jsx";
+import { PageHeader, StatCard, Empty, DatePresetBar, datePreset } from "../components/Common.jsx";
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, Legend, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 
 const COLORS = ["#2563eb", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4", "#ec4899", "#84cc16"];
@@ -18,8 +18,16 @@ function topSlices(items, max) {
 
 export default function Dashboard() {
   const [d, setD] = useState(null);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
 
-  useEffect(() => { DashboardService.get().then(setD); }, []);
+  const load = (f = from, t = to) => DashboardService.get(f, t).then(setD);
+  useEffect(() => { load(); }, []);
+
+  const pickPreset = (key) => {
+    const { from: f, to: t } = datePreset(key);
+    setFrom(f); setTo(t); load(f, t);
+  };
 
   const categorySlices = useMemo(() => (d ? topSlices(d.categorySales, MAX_PIE_SLICES) : []), [d]);
 
@@ -28,6 +36,15 @@ export default function Dashboard() {
   return (
     <div>
       <PageHeader title="Business Dashboard" />
+      <div className="card mb-6 flex flex-wrap items-end gap-3">
+        <div><label className="label">From</label><input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        <div><label className="label">To</label><input type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <button className="btn-primary" onClick={() => load()}>Apply</button>
+        <DatePresetBar onPick={pickPreset} />
+      </div>
+      <p className="text-xs text-slate-400 -mt-4 mb-6">
+        Date range applies to Total Sales, Purchases, Profit, Expenses, Other Income and the charts below. Today's figures, current stock/cash/balances and the 14-day trend always reflect right now.
+      </p>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         <StatCard label="Today's Sales" value={money(d.todaySales)} color="blue" />
         <StatCard label="Today's Purchases" value={money(d.todayPurchases)} color="amber" />

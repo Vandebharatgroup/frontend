@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { money, fmtDate } from "../api.js";
 import { ExpensesService } from "../services/expenses.service.js";
-import { PageHeader, Modal, Empty, StatCard, Pagination, usePagination, SearchInput } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, StatCard, Pagination, usePagination, SearchInput, DatePresetBar, datePreset } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
 import { Plus, Trash2 } from "lucide-react";
@@ -13,22 +13,26 @@ export default function Expenses() {
   const [list, setList] = useState([]);
   const [modal, setModal] = useState(null);
   const [q, setQ] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const toast = useToast();
   const confirm = useConfirm();
 
   const load = () => ExpensesService.getAll().then((d) => setList([...d].reverse()));
   useEffect(() => { load(); }, []);
-  const filtered = useMemo(() => list.filter((e) =>
+  const pickPreset = (key) => { const { from: f, to: t } = datePreset(key); setFrom(f); setTo(t); };
+  const dateFiltered = useMemo(() => list.filter((e) => (!from || e.date >= from) && (!to || e.date <= to)), [list, from, to]);
+  const filtered = useMemo(() => dateFiltered.filter((e) =>
     !q || [e.name, e.category].join(" ").toLowerCase().includes(q.toLowerCase())
-  ), [list, q]);
+  ), [dateFiltered, q]);
 
   const byCategory = useMemo(() => {
     const m = {};
-    list.forEach((e) => { m[e.category] = (m[e.category] || 0) + e.amount; });
+    dateFiltered.forEach((e) => { m[e.category] = (m[e.category] || 0) + e.amount; });
     return Object.entries(m).sort((a, b) => b[1] - a[1]);
-  }, [list]);
+  }, [dateFiltered]);
 
-  const total = list.reduce((s, e) => s + e.amount, 0);
+  const total = dateFiltered.reduce((s, e) => s + e.amount, 0);
   const { page, setPage, totalPages, pageItems, total: totalCount, start } = usePagination(filtered);
 
   const save = async () => {
@@ -52,6 +56,11 @@ export default function Expenses() {
         <StatCard label="Total Expenses" value={money(total)} color="red" />
         <StatCard label="Entries" value={list.length} />
         <StatCard label="Top Category" value={byCategory[0]?.[0] || "-"} hint={byCategory[0] ? money(byCategory[0][1]) : ""} />
+      </div>
+      <div className="card mb-4 flex flex-wrap items-end gap-3">
+        <div><label className="label">From</label><input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        <div><label className="label">To</label><input type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <DatePresetBar onPick={pickPreset} />
       </div>
       <SearchInput value={q} onChange={setQ} placeholder="Search expenses..." />
       <div className="card overflow-x-auto">

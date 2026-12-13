@@ -3,7 +3,7 @@ import { money, fmtDate } from "../api.js";
 import { SalesService } from "../services/sales.service.js";
 import { PurchasesService } from "../services/purchases.service.js";
 import { PaymentsService } from "../services/payments.service.js";
-import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, SearchInput } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, SearchInput, DatePresetBar, datePreset } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { Wallet } from "lucide-react";
 
@@ -16,12 +16,16 @@ export default function Payments() {
   const toast = useToast();
 
   const [q, setQ] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const load = () => { SalesService.getAll().then(setSales); PurchasesService.getAll().then(setPurchases); PaymentsService.getAll().then((d) => setPayments([...d].reverse())); };
   useEffect(() => { load(); }, []);
+  const pickPreset = (key) => { const { from: f, to: t } = datePreset(key); setFrom(f); setTo(t); };
+  const inRange = (d) => (!from || d >= from) && (!to || d <= to);
 
-  const dueSales = useMemo(() => sales.filter((s) => s.remaining > 0 && (!q || [s.invoiceNo, s.customerName].join(" ").toLowerCase().includes(q.toLowerCase()))), [sales, q]);
-  const duePurchases = useMemo(() => purchases.filter((p) => p.remaining > 0 && (!q || [p.invoiceNo, p.supplierName].join(" ").toLowerCase().includes(q.toLowerCase()))), [purchases, q]);
-  const filteredPayments = useMemo(() => payments.filter((p) => !q || [p.partyName, p.refType].join(" ").toLowerCase().includes(q.toLowerCase())), [payments, q]);
+  const dueSales = useMemo(() => sales.filter((s) => s.remaining > 0 && inRange(s.date) && (!q || [s.invoiceNo, s.customerName].join(" ").toLowerCase().includes(q.toLowerCase()))), [sales, q, from, to]);
+  const duePurchases = useMemo(() => purchases.filter((p) => p.remaining > 0 && inRange(p.date) && (!q || [p.invoiceNo, p.supplierName].join(" ").toLowerCase().includes(q.toLowerCase()))), [purchases, q, from, to]);
+  const filteredPayments = useMemo(() => payments.filter((p) => inRange(p.date) && (!q || [p.partyName, p.refType].join(" ").toLowerCase().includes(q.toLowerCase()))), [payments, q, from, to]);
   const dueSalesPg = usePagination(dueSales);
   const duePurchasesPg = usePagination(duePurchases);
   const paymentsPg = usePagination(filteredPayments);
@@ -41,6 +45,11 @@ export default function Payments() {
         <button className={`btn-secondary ${tab === "receivable" ? "ring-2 ring-brand-500" : ""}`} onClick={() => setTab("receivable")}>Customer Receivables</button>
         <button className={`btn-secondary ${tab === "payable" ? "ring-2 ring-brand-500" : ""}`} onClick={() => setTab("payable")}>Supplier Payables</button>
         <button className={`btn-secondary ${tab === "history" ? "ring-2 ring-brand-500" : ""}`} onClick={() => setTab("history")}>Payment History</button>
+      </div>
+      <div className="card mb-4 flex flex-wrap items-end gap-3">
+        <div><label className="label">From</label><input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        <div><label className="label">To</label><input type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <DatePresetBar onPick={pickPreset} />
       </div>
       <SearchInput value={q} onChange={setQ} placeholder="Search by invoice, customer, or supplier..." />
 

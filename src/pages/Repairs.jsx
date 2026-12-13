@@ -4,7 +4,7 @@ import { RepairsService } from "../services/repairs.service.js";
 import { CustomersService } from "../services/customers.service.js";
 import { ProductsService } from "../services/products.service.js";
 import { SettingsService } from "../services/settings.service.js";
-import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, SearchInput } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, SearchInput, DatePresetBar, datePreset } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
 import { Plus, Wrench, Pencil, Trash2, Printer } from "lucide-react";
@@ -28,8 +28,11 @@ export default function Repairs() {
   const confirm = useConfirm();
 
   const [q, setQ] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const load = () => RepairsService.getAll().then((d) => setList([...d].reverse()));
   useEffect(() => { load(); CustomersService.getAll().then(setCustomers); ProductsService.getAll().then(setProducts); SettingsService.get().then(setSettings); }, []);
+  const pickPreset = (key) => { const { from: f, to: t } = datePreset(key); setFrom(f); setTo(t); };
 
   // 80mm thermal-printer receipt layout, same style as the Sales invoice -
   // a repair job bill showing device/job details, parts used, service
@@ -110,8 +113,9 @@ export default function Repairs() {
     openPdfForPrint(doc, `${rep.repairId}.pdf`);
   };
   const filtered = useMemo(() => list.filter((r) =>
-    !q || [r.repairId, r.customerName, r.brand, r.model, r.reportedProblem].join(" ").toLowerCase().includes(q.toLowerCase())
-  ), [list, q]);
+    (!from || r.receivedDate >= from) && (!to || r.receivedDate <= to) &&
+    (!q || [r.repairId, r.customerName, r.brand, r.model, r.reportedProblem].join(" ").toLowerCase().includes(q.toLowerCase()))
+  ), [list, q, from, to]);
   const { page, setPage, totalPages, pageItems, total, start } = usePagination(filtered);
 
   const save = async () => {
@@ -158,6 +162,11 @@ export default function Repairs() {
   return (
     <div>
       <PageHeader title="Mobile Repair Management" action={<button className="btn-primary" onClick={() => setModal({ ...empty })}><Plus size={16} />New Repair Job</button>} />
+      <div className="card mb-4 flex flex-wrap items-end gap-3">
+        <div><label className="label">From</label><input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        <div><label className="label">To</label><input type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <DatePresetBar onPick={pickPreset} />
+      </div>
       <SearchInput value={q} onChange={setQ} placeholder="Search repair ID, customer, device, problem..." />
       <div className="card overflow-x-auto">
         {filtered.length === 0 ? <Empty text="No repair jobs found." /> : (

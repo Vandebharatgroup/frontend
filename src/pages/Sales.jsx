@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { money, fmtDate } from "../api.js";
 import { SalesService } from "../services/sales.service.js";
 import { SettingsService } from "../services/settings.service.js";
-import { PageHeader, Modal, Empty, Badge, Pagination, usePagination } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, DatePresetBar, datePreset } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
 import { Search, RotateCcw, Printer, Trash2 } from "lucide-react";
@@ -12,6 +12,8 @@ import { openPdfForPrint } from "../pdfPrint.js";
 export default function Sales() {
   const [list, setList] = useState([]);
   const [q, setQ] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [view, setView] = useState(null);
   const [settings, setSettings] = useState({});
   const toast = useToast();
@@ -80,9 +82,11 @@ export default function Sales() {
     openPdfForPrint(doc, `${sale.invoiceNo}.pdf`);
   };
 
+  const pickPreset = (key) => { const { from: f, to: t } = datePreset(key); setFrom(f); setTo(t); };
   const filtered = useMemo(() => list.filter((s) =>
-    !q || [s.invoiceNo, s.customerName].join(" ").toLowerCase().includes(q.toLowerCase())
-  ), [list, q]);
+    (!from || s.date >= from) && (!to || s.date <= to) &&
+    (!q || [s.invoiceNo, s.customerName].join(" ").toLowerCase().includes(q.toLowerCase()))
+  ), [list, q, from, to]);
   const { page, setPage, totalPages, pageItems, total, start } = usePagination(filtered);
 
   const doReturn = async (id) => {
@@ -106,6 +110,11 @@ export default function Sales() {
   return (
     <div>
       <PageHeader title="Sales History" />
+      <div className="card mb-4 flex flex-wrap items-end gap-3">
+        <div><label className="label">From</label><input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        <div><label className="label">To</label><input type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <DatePresetBar onPick={pickPreset} />
+      </div>
       <div className="relative max-w-sm mb-4">
         <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
         <input className="input pl-8" placeholder="Search invoice or customer..." value={q} onChange={(e) => setQ(e.target.value)} />

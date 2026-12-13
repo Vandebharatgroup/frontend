@@ -7,7 +7,7 @@ import { SalesService } from "../services/sales.service.js";
 import { CustomersService } from "../services/customers.service.js";
 import { ProductsService } from "../services/products.service.js";
 import { SettingsService } from "../services/settings.service.js";
-import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, SearchInput } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, SearchInput, DatePresetBar, datePreset } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
 import { Plus, Trash2, ArrowRightCircle, Printer, Truck } from "lucide-react";
@@ -43,9 +43,13 @@ export default function Estimates() {
   };
   useEffect(() => { loadAll(); }, []);
   const [q, setQ] = useState("");
-  const filteredEstimates = useMemo(() => estimates.filter((e) => !q || [e.estimateNo, e.customerName].join(" ").toLowerCase().includes(q.toLowerCase())), [estimates, q]);
-  const filteredOrders = useMemo(() => orders.filter((o) => !q || [o.orderNo, o.customerName].join(" ").toLowerCase().includes(q.toLowerCase())), [orders, q]);
-  const filteredChallans = useMemo(() => challans.filter((c) => !q || [c.challanNo, c.invoiceNo, c.customerName].join(" ").toLowerCase().includes(q.toLowerCase())), [challans, q]);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const pickPreset = (key) => { const { from: f, to: t } = datePreset(key); setFrom(f); setTo(t); };
+  const inRange = (d) => (!from || d >= from) && (!to || d <= to);
+  const filteredEstimates = useMemo(() => estimates.filter((e) => inRange(e.date) && (!q || [e.estimateNo, e.customerName].join(" ").toLowerCase().includes(q.toLowerCase()))), [estimates, q, from, to]);
+  const filteredOrders = useMemo(() => orders.filter((o) => inRange(o.date) && (!q || [o.orderNo, o.customerName].join(" ").toLowerCase().includes(q.toLowerCase()))), [orders, q, from, to]);
+  const filteredChallans = useMemo(() => challans.filter((c) => inRange(c.date) && (!q || [c.challanNo, c.invoiceNo, c.customerName].join(" ").toLowerCase().includes(q.toLowerCase()))), [challans, q, from, to]);
   const estimatesPg = usePagination(filteredEstimates);
   const ordersPg = usePagination(filteredOrders);
   const challansPg = usePagination(filteredChallans);
@@ -126,6 +130,11 @@ export default function Estimates() {
       <PageHeader title="Estimates, Orders & Delivery" />
       <div className="flex flex-wrap gap-2 mb-4">
         {TABS.map((tb) => <button key={tb} className={`btn-secondary ${tab === tb ? "ring-2 ring-brand-500" : ""}`} onClick={() => setTab(tb)}>{tb}</button>)}
+      </div>
+      <div className="card mb-4 flex flex-wrap items-end gap-3">
+        <div><label className="label">From</label><input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        <div><label className="label">To</label><input type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <DatePresetBar onPick={pickPreset} />
       </div>
       <SearchInput value={q} onChange={setQ} placeholder="Search by number or customer..." />
 

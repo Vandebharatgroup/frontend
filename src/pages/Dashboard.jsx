@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { money } from "../api.js";
+import { money, fmtDate } from "../api.js";
 import { DashboardService } from "../services/dashboard.service.js";
-import { PageHeader, StatCard, Empty, DatePresetBar, datePreset } from "../components/Common.jsx";
+import { CashTransfersService } from "../services/cashTransfers.service.js";
+import { PageHeader, StatCard, Empty, DatePresetBar, datePreset, Modal } from "../components/Common.jsx";
+import { useToast } from "../components/Toast.jsx";
+import { useConfirm } from "../components/ConfirmDialog.jsx";
+import { Trash2, ArrowRightLeft } from "lucide-react";
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, Legend, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
+
+const TRANSFER_METHODS = ["Cash", "UPI", "Card", "Bank Transfer"];
+const emptyTransfer = { fromMethod: "Cash", toMethod: "UPI", amount: 0, date: new Date().toISOString().slice(0, 10), note: "" };
 
 const COLORS = ["#2563eb", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4", "#ec4899", "#84cc16"];
 const MAX_PIE_SLICES = 6;
@@ -20,16 +27,45 @@ export default function Dashboard() {
   const [d, setD] = useState(null);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [transfers, setTransfers] = useState([]);
+  const [transferModal, setTransferModal] = useState(null);
+  const toast = useToast();
+  const confirm = useConfirm();
 
   const load = (f = from, t = to) => DashboardService.get(f, t).then(setD);
-  useEffect(() => { load(); }, []);
+  const loadTransfers = () => CashTransfersService.getAll().then(setTransfers);
+  useEffect(() => { load(); loadTransfers(); }, []);
 
   const pickPreset = (key) => {
     const { from: f, to: t } = datePreset(key);
     setFrom(f); setTo(t); load(f, t);
   };
 
+  const saveTransfer = async () => {
+    if (!transferModal.amount || transferModal.amount <= 0) return toast.error("Enter an amount greater than 0");
+    if (transferModal.fromMethod === transferModal.toMethod) return toast.error("From and To must be different methods");
+    try {
+      await CashTransfersService.create(transferModal);
+      toast.success("Transfer recorded");
+      setTransferModal(null);
+      load(); loadTransfers();
+    } catch (e) { toast.error(e.message); }
+  };
+  const removeTransfer = async (id) => {
+    if (await confirm("Delete this transfer? This cannot be undone.")) {
+      await CashTransfersService.remove(id);
+      toast.success("Transfer deleted");
+      load(); loadTransfers();
+    }
+  };
+
   const categorySlices = useMemo(() => (d ? topSlices(d.categorySales, MAX_PIE_SLICES) : []), [d]);
+
+  const methodBalance = (method) => {
+    if (!d) return 0;
+    if (method === "Cash") return d.cashInHand;
+    return (d.methodBalances || []).find((m) => m.method === method)?.balance ?? 0;
+  };
 
   if (!d) return <Empty text="Loading dashboard..." />;
 
@@ -41,6 +77,9 @@ export default function Dashboard() {
         <div><label className="label">To</label><input type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} /></div>
         <button className="btn-primary" onClick={() => load()}>Apply</button>
         <DatePresetBar onPick={pickPreset} />
+        <button className="btn-secondary ml-auto" onClick={() => setTransferModal({ ...emptyTransfer })}>
+          <ArrowRightLeft size={16} />Transfer Funds
+        </button>
       </div>
       <p className="text-xs text-slate-400 -mt-4 mb-6">
         Date range applies to Total Sales, Purchases, Profit, Expenses, Other Income, Cash in Hand, Bank Balance, Receivables, Payables, Repair Jobs and the charts below. Today's figures, Total Stock Value, Low Stock Products and the 14-day trend always reflect right now - there's no historical daily stock snapshot to filter.
@@ -120,6 +159,48 @@ export default function Dashboard() {
           )}
         </div>
       </div>
+
+      <div className="card mt-6">
+        <h3 className="text-sm font-semibold text-slate-600 mb-3">Recent Transfers</h3>
+        {transfers.length === 0 ? <Empty text="No transfers recorded yet." /> : (
+          <table className="data-table">
+            <thead><tr><th>Date</th><th>From</th><th>To</th><th>Amount</th><th>Note</th><th></th></tr></thead>
+            <tbody>
+              {transfers.map((t) => (
+                <tr key={t.id}>
+                  <td>{fmtDate(t.date)}</td><td>{t.fromMethod}</td><td>{t.toMethod}</td><td>{money(t.amount)}</td><td>{t.note}</td>
+                  <td><button onClick={() => removeTransfer(t.id)} className="text-slate-400 hover:text-red-600"><Trash2 size={15} /></button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {transferModal && (
+        <Modal title="Transfer Funds" onClose={() => setTransferModal(null)}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label className="label">From</label>
+              <select className="input" value={transferModal.fromMethod} onChange={(e) => setTransferModal({ ...transferModal, fromMethod: e.target.value })}>
+                {TRANSFER_METHODS.map((m) => <option key={m}>{m}</option>)}
+              </select>
+            </div>
+            <div><label className="label">To</label>
+              <select className="input" value={transferModal.toMethod} onChange={(e) => setTransferModal({ ...transferModal, toMethod: e.target.value })}>
+                {TRANSFER_METHODS.map((m) => <option key={m}>{m}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label">Amount</label>
+              <input type="number" className="input" value={transferModal.amount} onChange={(e) => setTransferModal({ ...transferModal, amount: +e.target.value })} />
+              <p className="text-xs text-slate-400 mt-1">Available in {transferModal.fromMethod}: {money(methodBalance(transferModal.fromMethod))}</p>
+            </div>
+            <div><label className="label">Date</label><input type="date" className="input" value={transferModal.date} onChange={(e) => setTransferModal({ ...transferModal, date: e.target.value })} /></div>
+            <div className="col-span-2"><label className="label">Note (optional)</label><input className="input" value={transferModal.note} onChange={(e) => setTransferModal({ ...transferModal, note: e.target.value })} /></div>
+          </div>
+          <button className="btn-primary w-full justify-center mt-4" onClick={saveTransfer}>Save</button>
+        </Modal>
+      )}
     </div>
   );
 }

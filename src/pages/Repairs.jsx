@@ -3,20 +3,24 @@ import { money, fmtDate } from "../api.js";
 import { RepairsService } from "../services/repairs.service.js";
 import { CustomersService } from "../services/customers.service.js";
 import { ProductsService } from "../services/products.service.js";
+import { SettingsService } from "../services/settings.service.js";
 import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, SearchInput } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
-import { Plus, Wrench, Pencil, Trash2 } from "lucide-react";
+import { Plus, Wrench, Pencil, Trash2, Printer } from "lucide-react";
+import { jsPDF } from "jspdf";
+import { openPdfForPrint } from "../pdfPrint.js";
 
 const STATUSES = ["Received", "Diagnosing", "Waiting for Parts", "Repairing", "Ready for Delivery", "Delivered", "Cancelled"];
 const statusColor = (s) => s === "Delivered" ? "green" : s === "Cancelled" ? "red" : s === "Ready for Delivery" ? "blue" : "amber";
 
-const empty = { customerId: "", brand: "", model: "", imei: "", color: "", deviceCondition: "", reportedProblem: "", accessoriesReceived: "", estimatedCost: 0, serviceCharge: 0, advancePayment: 0, assignedTechnician: "", expectedDeliveryDate: "" };
+const empty = { customerId: "", brand: "", model: "", imei: "", color: "", deviceCondition: "", reportedProblem: "", accessoriesReceived: "", estimatedCost: 0, serviceCharge: 0, gstRate: 0, advancePayment: 0, assignedTechnician: "", expectedDeliveryDate: "" };
 
 export default function Repairs() {
   const [list, setList] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [products, setProducts] = useState([]);
+  const [settings, setSettings] = useState({});
   const [modal, setModal] = useState(null);
   const [view, setView] = useState(null);
   const [partForm, setPartForm] = useState({ productId: "", qty: 1 });
@@ -25,7 +29,86 @@ export default function Repairs() {
 
   const [q, setQ] = useState("");
   const load = () => RepairsService.getAll().then((d) => setList([...d].reverse()));
-  useEffect(() => { load(); CustomersService.getAll().then(setCustomers); ProductsService.getAll().then(setProducts); }, []);
+  useEffect(() => { load(); CustomersService.getAll().then(setCustomers); ProductsService.getAll().then(setProducts); SettingsService.get().then(setSettings); }, []);
+
+  // 80mm thermal-printer receipt layout, same style as the Sales invoice -
+  // a repair job bill showing device/job details, parts used, service
+  // charge and the advance/remaining balance.
+  const downloadPdf = (rep) => {
+    const PAGE_WIDTH = 80;
+    const MARGIN = 4;
+    const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
+    const LINE = 4.5;
+    const center = (doc, text, y) => doc.text(text, PAGE_WIDTH / 2, y, { align: "center" });
+    const dashLine = (doc, y) => doc.text("-".repeat(40), MARGIN, y);
+
+    const estimate = new jsPDF({ unit: "mm", format: [PAGE_WIDTH, 1000] });
+    estimate.setFontSize(8);
+    let lineCount = 14; // header + job/customer/device/problem block + separators
+    const wrappedProblem = estimate.splitTextToSize(rep.reportedProblem || "-", CONTENT_WIDTH);
+    lineCount += wrappedProblem.length;
+    const wrappedParts = rep.partsUsed.map((p) => estimate.splitTextToSize(p.name, CONTENT_WIDTH));
+    wrappedParts.forEach((lines) => { lineCount += lines.length + 1; });
+    lineCount += 6; // totals + paid/due + footer
+    if (Number(rep.gst) > 0) lineCount += 2; // subtotal + (igst) or (cgst+sgst, +1 more)
+    if (Number(rep.gst) > 0 && !(Number(rep.igst) > 0)) lineCount += 1;
+
+    const doc = new jsPDF({ unit: "mm", format: [PAGE_WIDTH, lineCount * LINE + MARGIN * 2] });
+
+    let y = MARGIN + 3;
+    doc.setFontSize(11); center(doc, settings.businessName || "Shop", y); y += LINE + 1;
+    doc.setFontSize(8);
+    if (settings.address) { center(doc, settings.address, y); y += LINE; }
+    center(doc, `GSTIN: ${settings.gstin || "-"}  Ph: ${settings.phone || "-"}`, y); y += LINE + 1;
+    dashLine(doc, y); y += LINE;
+
+    doc.text(`Repair Job: ${rep.repairId}`, MARGIN, y); y += LINE;
+    doc.text(`Date: ${fmtDate(rep.receivedDate)}`, MARGIN, y); y += LINE;
+    doc.text(`Customer: ${rep.customerName}${rep.phone ? ` (${rep.phone})` : ""}`, MARGIN, y); y += LINE;
+    doc.text(`Device: ${rep.brand} ${rep.model}`, MARGIN, y); y += LINE;
+    if (rep.imei) { doc.text(`IMEI: ${rep.imei}`, MARGIN, y); y += LINE; }
+    doc.text(`Status: ${rep.status}`, MARGIN, y); y += LINE + 1;
+    dashLine(doc, y); y += LINE;
+
+    doc.text("Problem:", MARGIN, y); y += LINE;
+    wrappedProblem.forEach((line) => { doc.text(line, MARGIN, y); y += LINE; });
+    y += 0.5;
+    dashLine(doc, y); y += LINE;
+
+    if (rep.partsUsed.length > 0) {
+      doc.text("Parts Used:", MARGIN, y); y += LINE;
+      rep.partsUsed.forEach((p, i) => {
+        wrappedParts[i].forEach((line) => { doc.text(line, MARGIN, y); y += LINE; });
+        doc.text(`${p.qty} x = ${money(p.cost)}`, MARGIN, y); y += LINE;
+      });
+      dashLine(doc, y); y += LINE;
+    }
+
+    doc.text(`Service Charge:`, MARGIN, y); doc.text(String(rep.serviceCharge), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
+    const partsCost = rep.partsUsed.reduce((s, p) => s + p.cost, 0);
+    if (partsCost > 0) {
+      doc.text(`Parts Cost:`, MARGIN, y); doc.text(String(partsCost), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
+    }
+    if (Number(rep.gst) > 0) {
+      doc.text(`Subtotal:`, MARGIN, y); doc.text(String(rep.subtotal), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
+      if (Number(rep.igst) > 0) {
+        doc.text(`IGST (${rep.gstRate}%):`, MARGIN, y); doc.text(Number(rep.igst).toFixed(2), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
+      } else {
+        doc.text(`CGST (${rep.gstRate / 2}%):`, MARGIN, y); doc.text(Number(rep.cgst).toFixed(2), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
+        doc.text(`SGST (${rep.gstRate / 2}%):`, MARGIN, y); doc.text(Number(rep.sgst).toFixed(2), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
+      }
+    }
+    doc.setFontSize(10);
+    doc.text(`Total:`, MARGIN, y); doc.text(`Rs. ${rep.finalCost}`, PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE + 1;
+    doc.setFontSize(8);
+    doc.text(`Advance Paid:`, MARGIN, y); doc.text(String(rep.advancePayment), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
+    doc.text(`Balance Due:`, MARGIN, y); doc.text(String(rep.remainingPayment), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE + 1;
+
+    dashLine(doc, y); y += LINE;
+    center(doc, "Thank you for your business!", y);
+
+    openPdfForPrint(doc, `${rep.repairId}.pdf`);
+  };
   const filtered = useMemo(() => list.filter((r) =>
     !q || [r.repairId, r.customerName, r.brand, r.model, r.reportedProblem].join(" ").toLowerCase().includes(q.toLowerCase())
   ), [list, q]);
@@ -92,6 +175,7 @@ export default function Repairs() {
                     <td>{money(r.finalCost)}</td>
                     <td><Badge text={r.status} color={statusColor(r.status)} /></td>
                     <td className="text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <button className="text-slate-400 hover:text-brand-600 mr-2" title="Print / Download Bill" onClick={() => downloadPdf(r)}><Printer size={15} /></button>
                       <button className="text-slate-400 hover:text-brand-600 mr-2" title="Edit" onClick={() => setModal({ ...empty, ...r })}><Pencil size={15} /></button>
                       <button className="text-slate-400 hover:text-red-600" title="Delete" onClick={() => remove(r)}><Trash2 size={15} /></button>
                     </td>
@@ -123,6 +207,13 @@ export default function Repairs() {
             <div><label className="label">Assigned Technician</label><input className="input" value={modal.assignedTechnician} onChange={(e) => setModal({ ...modal, assignedTechnician: e.target.value })} /></div>
             <div><label className="label">Service Charge</label><input type="number" className="input" value={modal.serviceCharge} onChange={(e) => setModal({ ...modal, serviceCharge: +e.target.value })} /></div>
             <div><label className="label">Advance Payment</label><input type="number" className="input" value={modal.advancePayment} onChange={(e) => setModal({ ...modal, advancePayment: +e.target.value })} /></div>
+            <div className="col-span-2 flex items-center gap-2">
+              <input type="checkbox" id="applyGst" checked={modal.gstRate > 0} onChange={(e) => setModal({ ...modal, gstRate: e.target.checked ? 18 : 0 })} />
+              <label htmlFor="applyGst" className="text-sm">Apply GST on this bill</label>
+            </div>
+            {modal.gstRate > 0 && (
+              <div><label className="label">GST Rate (%)</label><input type="number" className="input" value={modal.gstRate} onChange={(e) => setModal({ ...modal, gstRate: +e.target.value })} /></div>
+            )}
             <div><label className="label">Expected Delivery</label><input type="date" className="input" value={modal.expectedDeliveryDate} onChange={(e) => setModal({ ...modal, expectedDeliveryDate: e.target.value })} /></div>
           </div>
           <button className="btn-primary w-full justify-center mt-4" onClick={save}>{modal.id ? "Save Changes" : "Create Repair Job"}</button>
@@ -169,10 +260,20 @@ export default function Repairs() {
           <div className="text-sm space-y-1">
             <div className="flex justify-between"><span>Service Charge</span><span>{money(view.serviceCharge)}</span></div>
             <div className="flex justify-between"><span>Parts Cost</span><span>{money(view.partsUsed.reduce((s, p) => s + p.cost, 0))}</span></div>
+            <div className="flex justify-between"><span>Subtotal</span><span>{money(view.subtotal)}</span></div>
+            {Number(view.igst) > 0 ? (
+              <div className="flex justify-between"><span>IGST ({view.gstRate}%)</span><span>{money(view.igst)}</span></div>
+            ) : Number(view.gst) > 0 ? (
+              <>
+                <div className="flex justify-between"><span>CGST ({view.gstRate / 2}%)</span><span>{money(view.cgst)}</span></div>
+                <div className="flex justify-between"><span>SGST ({view.gstRate / 2}%)</span><span>{money(view.sgst)}</span></div>
+              </>
+            ) : null}
             <div className="flex justify-between font-semibold"><span>Final Cost</span><span>{money(view.finalCost)}</span></div>
             <div className="flex justify-between"><span>Advance Paid</span><span>{money(view.advancePayment)}</span></div>
             <div className="flex justify-between"><span>Remaining</span><span>{money(view.remainingPayment)}</span></div>
           </div>
+          <button className="btn-primary w-full justify-center mt-4" onClick={() => downloadPdf(view)}><Printer size={16} />Print / Download Bill</button>
         </Modal>
       )}
     </div>

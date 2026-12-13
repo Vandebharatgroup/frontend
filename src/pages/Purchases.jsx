@@ -70,11 +70,8 @@ export default function Purchases() {
   };
 
   const remove = async (p) => {
-    if (p.amountPaid > 0) {
-      toast.error("Cannot delete a purchase that already has a payment recorded against it");
-      return;
-    }
-    if (!(await confirm("Delete this purchase? Its stock will be reversed. This cannot be undone.", "Confirm Delete"))) return;
+    const extra = p.amountPaid > 0 ? ` This will also remove the ${money(p.amountPaid)} payment recorded against it.` : "";
+    if (!(await confirm(`Delete this purchase? Its stock will be reversed.${extra} This cannot be undone.`, "Confirm Delete"))) return;
     try {
       await PurchasesService.remove(p.id);
       toast.success("Purchase deleted and stock reversed");
@@ -102,11 +99,7 @@ export default function Purchases() {
                     <td>{p.remaining > 0 ? <Badge text={money(p.remaining)} color="red" /> : <Badge text="Paid" color="green" />}</td>
                     <td><Badge text={p.status} color="blue" /></td>
                     <td className="text-right whitespace-nowrap">
-                      {p.amountPaid > 0 ? (
-                        <span className="text-slate-300" title="Cannot delete - payment already recorded"><Trash2 size={15} /></span>
-                      ) : (
-                        <button className="text-slate-400 hover:text-red-600" title="Delete purchase" onClick={() => remove(p)}><Trash2 size={15} /></button>
-                      )}
+                      <button className="text-slate-400 hover:text-red-600" title="Delete purchase" onClick={() => remove(p)}><Trash2 size={15} /></button>
                     </td>
                   </tr>
                 ))}

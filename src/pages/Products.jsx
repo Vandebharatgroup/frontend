@@ -44,8 +44,13 @@ export default function Products() {
     if (modal.isPhone && !modal.imei.trim()) { setErr("IMEI Number is required for phones"); return; }
     try {
       const body = { ...modal, imeis: modal.isPhone && modal.imei ? [modal.imei] : [] };
-      if (modal.id) await ProductsService.update(modal.id, body);
-      else await ProductsService.create(body);
+      if (modal.id) {
+        await ProductsService.update(modal.id, body);
+        const delta = modal.openingStock - modal._originalStock;
+        if (delta !== 0) await ProductsService.adjustStock(modal.id, { qty: delta, reason: "Manual correction via Edit Product" });
+      } else {
+        await ProductsService.create(body);
+      }
       toast.success(modal.id ? "Product updated" : "Product added");
       setModal(null); load();
     } catch (e) { setErr(e.message); toast.error(e.message); }
@@ -95,7 +100,7 @@ export default function Products() {
                     <td>{money(p.sellingPrice)}</td>
                     <td>{p.gstRate}%</td>
                     <td className="text-right whitespace-nowrap">
-                      <button className="text-slate-400 hover:text-brand-600 mr-2" onClick={() => setModal({ ...empty, ...p, imei: (p.imeis || [])[0] || "" })}><Pencil size={15} /></button>
+                      <button className="text-slate-400 hover:text-brand-600 mr-2" onClick={() => setModal({ ...empty, ...p, openingStock: p.currentStock, _originalStock: p.currentStock, imei: (p.imeis || [])[0] || "" })}><Pencil size={15} /></button>
                       <button className="text-slate-400 hover:text-red-600" onClick={() => remove(p.id)}><Trash2 size={15} /></button>
                     </td>
                   </tr>
@@ -133,7 +138,9 @@ export default function Products() {
             <div><label className="label">MRP</label><input type="number" className="input" value={modal.mrp} onChange={(e) => setModal({ ...modal, mrp: +e.target.value })} /></div>
             <div><label className="label">GST Rate (%)</label><input type="number" className="input" value={modal.gstRate} onChange={(e) => setModal({ ...modal, gstRate: +e.target.value })} /></div>
             <div><label className="label">HSN Code</label><input className="input" value={modal.hsnCode} onChange={(e) => setModal({ ...modal, hsnCode: e.target.value })} /></div>
-            <div><label className="label">Opening Stock</label><input type="number" disabled={!!modal.id} className="input" value={modal.openingStock} onChange={(e) => setModal({ ...modal, openingStock: +e.target.value })} /></div>
+            <div><label className="label">{modal.id ? "Current Stock" : "Opening Stock"}</label><input type="number" className="input" value={modal.openingStock} onChange={(e) => setModal({ ...modal, openingStock: +e.target.value })} />
+              {modal.id && <p className="text-xs text-slate-400 mt-1">Changing this records a stock adjustment, not a new purchase.</p>}
+            </div>
             <div><label className="label">Min Stock Alert</label><input type="number" className="input" value={modal.minStockAlert} onChange={(e) => setModal({ ...modal, minStockAlert: +e.target.value })} /></div>
             <div><label className="label">Condition</label>
               <select className="input" value={modal.condition} onChange={(e) => setModal({ ...modal, condition: e.target.value })}>

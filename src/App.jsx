@@ -21,6 +21,7 @@ const Expenses = lazy(() => import("./pages/Expenses.jsx"));
 const Payments = lazy(() => import("./pages/Payments.jsx"));
 const GST = lazy(() => import("./pages/GST.jsx"));
 const Reports = lazy(() => import("./pages/Reports.jsx"));
+const Notes = lazy(() => import("./pages/Notes.jsx"));
 const SettingsPage = lazy(() => import("./pages/Settings.jsx"));
 const CatalogAdminLogin = lazy(() => import("./pages/public/CatalogAdminLogin.jsx"));
 const CatalogAdmin = lazy(() => import("./pages/public/CatalogAdmin.jsx"));
@@ -50,6 +51,7 @@ export default function App() {
           <Route path="payments" element={<Payments />} />
           <Route path="gst" element={<GST />} />
           <Route path="reports" element={<Reports />} />
+          <Route path="notes" element={<Notes />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="website" element={<RequireCatalogAuth><CatalogAdmin /></RequireCatalogAuth>} />
         </Route>

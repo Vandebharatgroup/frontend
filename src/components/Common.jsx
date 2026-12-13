@@ -92,6 +92,90 @@ export function StateSelect({ value, onChange, placeholder = "Select state" }) {
   );
 }
 
+// Generic searchable dropdown for picking one item out of a (possibly long)
+// list - same portal/positioning approach as StateSelect, but takes the
+// option list and a search predicate from the caller instead of hardcoding states.
+export function SearchableSelect({ value, options, getLabel, getSearchText, onChange, placeholder = "Select...", searchPlaceholder = "Search...", renderOption, extra }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [pos, setPos] = useState(null);
+  const btnRef = useRef(null);
+  const panelRef = useRef(null);
+
+  const computePos = () => {
+    if (!btnRef.current) return;
+    const r = btnRef.current.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - r.bottom;
+    const spaceAbove = r.top;
+    const openUp = spaceBelow < 260 && spaceAbove > spaceBelow;
+    setPos({
+      left: r.left,
+      width: r.width,
+      ...(openUp
+        ? { bottom: window.innerHeight - r.top + 4, maxHeight: Math.max(160, spaceAbove - 20) }
+        : { top: r.bottom + 4, maxHeight: Math.max(160, spaceBelow - 20) }),
+    });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    computePos();
+    const onClick = (e) => {
+      if (btnRef.current?.contains(e.target)) return;
+      if (panelRef.current?.contains(e.target)) return;
+      setOpen(false);
+    };
+    document.addEventListener("mousedown", onClick);
+    window.addEventListener("scroll", computePos, true);
+    window.addEventListener("resize", computePos);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      window.removeEventListener("scroll", computePos, true);
+      window.removeEventListener("resize", computePos);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const selected = options.find((o) => o.id === value);
+  const q = search.trim().toLowerCase();
+  const filtered = q ? options.filter((o) => (getSearchText ? getSearchText(o) : getLabel(o)).toLowerCase().includes(q)) : options;
+
+  return (
+    <>
+      <button type="button" ref={btnRef} className="input flex items-center justify-between text-left" onClick={() => setOpen((o) => !o)}>
+        <span className={selected ? "" : "text-slate-400"}>{selected ? getLabel(selected) : placeholder}</span>
+        <ChevronDown size={15} className="text-slate-400 shrink-0" />
+      </button>
+      {open && pos && createPortal(
+        <div
+          ref={panelRef}
+          style={{ position: "fixed", left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxHeight }}
+          className="z-[100] bg-white border border-slate-200 rounded-lg shadow-lg overflow-y-auto"
+        >
+          <div className="p-2 sticky top-0 bg-white border-b border-slate-100">
+            <input autoFocus className="input !py-1 text-sm" placeholder={searchPlaceholder} value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+          {value && (
+            <div className="px-3 py-2 text-sm hover:bg-slate-50 cursor-pointer text-slate-400" onClick={() => { onChange(""); setOpen(false); setSearch(""); }}>Clear selection</div>
+          )}
+          {filtered.length === 0 && <div className="px-3 py-2 text-sm text-slate-400">No match</div>}
+          {filtered.map((o) => (
+            <div
+              key={o.id}
+              className={`px-3 py-2 text-sm hover:bg-slate-50 cursor-pointer ${o.id === value ? "bg-brand-50 text-brand-700" : ""}`}
+              onClick={() => { onChange(o.id); setOpen(false); setSearch(""); }}
+            >
+              {renderOption ? renderOption(o) : getLabel(o)}
+            </div>
+          ))}
+          {extra}
+        </div>,
+        document.body
+      )}
+    </>
+  );
+}
+
 export function datePreset(key) {
   const now = new Date();
   const y = now.getFullYear(), m = now.getMonth() + 1;

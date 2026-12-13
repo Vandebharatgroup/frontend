@@ -4,7 +4,7 @@ import { ProductsService } from "../services/products.service.js";
 import { CustomersService } from "../services/customers.service.js";
 import { SettingsService } from "../services/settings.service.js";
 import { SalesService } from "../services/sales.service.js";
-import { PageHeader, Modal, Empty, StateSelect } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, StateSelect, SearchableSelect } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { Search, Trash2, Plus, Minus, UserPlus, Printer, PackagePlus, Pencil } from "lucide-react";
 import { jsPDF } from "jspdf";
@@ -271,10 +271,17 @@ export default function POS() {
         <div className="card">
           <label className="label">Customer</label>
           <div className="flex gap-2 mb-3">
-            <select className="input" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-              <option value="">Select customer</option>
-              {customers.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.phone})</option>)}
-            </select>
+            <div className="flex-1">
+              <SearchableSelect
+                value={customerId}
+                onChange={setCustomerId}
+                options={customers}
+                getLabel={(c) => `${c.name} (${c.phone})`}
+                getSearchText={(c) => `${c.name} ${c.phone}`}
+                placeholder="Select customer"
+                searchPlaceholder="Search by name or phone..."
+              />
+            </div>
             <button className="btn-secondary" onClick={() => setNewCustomer({ name: "", phone: "", email: "", state: "", group: "Retail" })}><UserPlus size={16} /></button>
           </div>
 

@@ -43,7 +43,7 @@ export default function Dashboard() {
         <DatePresetBar onPick={pickPreset} />
       </div>
       <p className="text-xs text-slate-400 -mt-4 mb-6">
-        Date range applies to Total Sales, Purchases, Profit, Expenses, Other Income and the charts below. Today's figures, current stock/cash/balances and the 14-day trend always reflect right now.
+        Date range applies to Total Sales, Purchases, Profit, Expenses, Other Income, Cash in Hand, Bank Balance, Receivables, Payables, Repair Jobs and the charts below. Today's figures, Total Stock Value, Low Stock Products and the 14-day trend always reflect right now - there's no historical daily stock snapshot to filter.
       </p>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         <StatCard label="Today's Sales" value={money(d.todaySales)} color="blue" />

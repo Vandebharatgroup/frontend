@@ -54,6 +54,9 @@ export default function Dashboard() {
         <StatCard label="Total Stock Value" value={money(d.stockValue)} />
         <StatCard label="Cash in Hand" value={money(d.cashInHand)} />
         <StatCard label="Bank Balance" value={money(d.bankBalance)} />
+        {(d.methodBalances || []).map((m) => (
+          <StatCard key={m.method} label={m.method} value={money(m.balance)} />
+        ))}
         <StatCard label="Customer Receivables" value={money(d.receivables)} color="amber" />
         <StatCard label="Supplier Payables" value={money(d.payables)} color="red" />
         <StatCard label="Total Expenses" value={money(d.totalExpenses)} />

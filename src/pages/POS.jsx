@@ -104,9 +104,17 @@ export default function POS() {
     } catch (e) { setErr(e.message); toast.error(e.message); }
   };
 
+  const findByPhone = (phone) => {
+    const p = (phone || "").trim();
+    if (!p) return null;
+    return customers.find((c) => (c.phone || "").trim() === p) || null;
+  };
+
   const saveNewCustomer = async () => {
     if (!newCustomer.name.trim()) return toast.error("Name is required");
     if (!newCustomer.state) return toast.error("State is required");
+    const dup = findByPhone(newCustomer.phone);
+    if (dup) return toast.error(`Customer already exists: ${dup.name} (${dup.phone})`);
     try {
       const c = await CustomersService.create(newCustomer);
       setCustomers((prev) => [...prev, c]);
@@ -317,13 +325,16 @@ export default function POS() {
           <label className="label">Name <span className="text-red-500">*</span></label>
           <input className="input mb-3" value={newCustomer.name} onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })} />
           <label className="label">Phone</label>
-          <input className="input mb-3" value={newCustomer.phone} onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })} />
+          <input className="input mb-1" value={newCustomer.phone} onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })} />
+          <p className={`text-xs mb-3 ${findByPhone(newCustomer.phone) ? "text-red-500" : "invisible"}`}>
+            Already added as "{findByPhone(newCustomer.phone)?.name}"
+          </p>
           <label className="label">Email</label>
           <input className="input mb-3" value={newCustomer.email} onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })} />
           <label className="label">State (for GST) <span className="text-red-500">*</span></label>
           <div className="mb-1"><StateSelect value={newCustomer.state} onChange={(v) => setNewCustomer({ ...newCustomer, state: v })} /></div>
           <p className="text-xs text-slate-400 mb-4">Same state as your shop = CGST+SGST. Different state = IGST.</p>
-          <button className="btn-primary w-full justify-center" onClick={saveNewCustomer}>Save Customer</button>
+          <button className="btn-primary w-full justify-center disabled:opacity-50 disabled:cursor-not-allowed" disabled={!!findByPhone(newCustomer.phone)} onClick={saveNewCustomer}>Save Customer</button>
         </Modal>
       )}
 

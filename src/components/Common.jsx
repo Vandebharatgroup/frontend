@@ -95,7 +95,7 @@ export function StateSelect({ value, onChange, placeholder = "Select state" }) {
 // Generic searchable dropdown for picking one item out of a (possibly long)
 // list - same portal/positioning approach as StateSelect, but takes the
 // option list and a search predicate from the caller instead of hardcoding states.
-export function SearchableSelect({ value, options, getLabel, getSearchText, onChange, placeholder = "Select...", searchPlaceholder = "Search...", renderOption, extra }) {
+export function SearchableSelect({ value, options, getLabel, getSearchText, onChange, placeholder = "Select...", searchPlaceholder = "Search...", renderOption, extra, disabled, maxPanelHeight = 240 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [pos, setPos] = useState(null);
@@ -112,8 +112,8 @@ export function SearchableSelect({ value, options, getLabel, getSearchText, onCh
       left: r.left,
       width: r.width,
       ...(openUp
-        ? { bottom: window.innerHeight - r.top + 4, maxHeight: Math.max(160, spaceAbove - 20) }
-        : { top: r.bottom + 4, maxHeight: Math.max(160, spaceBelow - 20) }),
+        ? { bottom: window.innerHeight - r.top + 4, maxHeight: Math.min(maxPanelHeight, Math.max(160, spaceAbove - 20)) }
+        : { top: r.bottom + 4, maxHeight: Math.min(maxPanelHeight, Math.max(160, spaceBelow - 20)) }),
     });
   };
 
@@ -142,11 +142,17 @@ export function SearchableSelect({ value, options, getLabel, getSearchText, onCh
 
   return (
     <>
-      <button type="button" ref={btnRef} className="input flex items-center justify-between text-left" onClick={() => setOpen((o) => !o)}>
+      <button
+        type="button"
+        ref={btnRef}
+        disabled={disabled}
+        className="input flex items-center justify-between text-left disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
+        onClick={() => !disabled && setOpen((o) => !o)}
+      >
         <span className={selected ? "" : "text-slate-400"}>{selected ? getLabel(selected) : placeholder}</span>
         <ChevronDown size={15} className="text-slate-400 shrink-0" />
       </button>
-      {open && pos && createPortal(
+      {open && !disabled && pos && createPortal(
         <div
           ref={panelRef}
           style={{ position: "fixed", left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxHeight }}

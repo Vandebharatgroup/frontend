@@ -4,7 +4,7 @@ import { RepairsService } from "../services/repairs.service.js";
 import { CustomersService } from "../services/customers.service.js";
 import { ProductsService } from "../services/products.service.js";
 import { SettingsService } from "../services/settings.service.js";
-import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, SearchInput, DatePresetBar, datePreset } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, SearchInput, DatePresetBar, datePreset, SearchableSelect } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
 import { Plus, Wrench, Pencil, Trash2, Printer } from "lucide-react";
@@ -202,10 +202,16 @@ export default function Repairs() {
         <Modal title={modal.id ? "Edit Repair Job" : "New Repair Job"} onClose={() => setModal(null)} wide>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-2"><label className="label">Customer</label>
-              <select className="input" disabled={!!modal.id} value={modal.customerId} onChange={(e) => setModal({ ...modal, customerId: e.target.value })}>
-                <option value="">Select</option>
-                {customers.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.phone})</option>)}
-              </select>
+              <SearchableSelect
+                value={modal.customerId}
+                onChange={(v) => setModal({ ...modal, customerId: v })}
+                options={customers}
+                getLabel={(c) => `${c.name} (${c.phone})`}
+                getSearchText={(c) => `${c.name} ${c.phone}`}
+                placeholder="Select customer"
+                searchPlaceholder="Search by name or phone..."
+                disabled={!!modal.id}
+              />
               {modal.id && <p className="text-xs text-slate-400 mt-1">Customer can't be changed after the job is created.</p>}
             </div>
             <div><label className="label">Brand</label><input className="input" value={modal.brand} onChange={(e) => setModal({ ...modal, brand: e.target.value })} /></div>

@@ -31,9 +31,17 @@ export default function Customers() {
     return { total, due, count: rows.length };
   };
 
+  const findByPhone = (phone, excludeId) => {
+    const p = (phone || "").trim();
+    if (!p) return null;
+    return list.find((c) => c.id !== excludeId && (c.phone || "").trim() === p) || null;
+  };
+
   const save = async () => {
     if (!modal.name?.trim()) return toast.error("Name is required");
     if (!modal.state) return toast.error("State is required");
+    const dup = findByPhone(modal.phone, modal.id);
+    if (dup) return toast.error(`Customer already exists: ${dup.name} (${dup.phone})`);
     try {
       if (modal.id) await CustomersService.update(modal.id, modal); else await CustomersService.create(modal);
       toast.success(modal.id ? "Customer updated" : "Customer added");
@@ -86,7 +94,13 @@ export default function Customers() {
         <Modal title={modal.id ? "Edit Customer" : "Add Customer"} onClose={() => setModal(null)}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-2"><label className="label">Name <span className="text-red-500">*</span></label><input className="input" value={modal.name} onChange={(e) => setModal({ ...modal, name: e.target.value })} /></div>
-            <div><label className="label">Phone</label><input className="input" value={modal.phone} onChange={(e) => setModal({ ...modal, phone: e.target.value })} /></div>
+            <div>
+              <label className="label">Phone</label>
+              <input className="input" value={modal.phone} onChange={(e) => setModal({ ...modal, phone: e.target.value })} />
+              {findByPhone(modal.phone, modal.id) && (
+                <p className="text-xs text-red-500 mt-1">Already added as "{findByPhone(modal.phone, modal.id).name}"</p>
+              )}
+            </div>
             <div><label className="label">Email</label><input className="input" value={modal.email} onChange={(e) => setModal({ ...modal, email: e.target.value })} /></div>
             <div><label className="label">GSTIN</label><input className="input" value={modal.gstin} onChange={(e) => setModal({ ...modal, gstin: e.target.value })} /></div>
             <div><label className="label">Group</label>
@@ -103,7 +117,7 @@ export default function Customers() {
             </div>
             <div><label className="label">Credit Limit</label><input type="number" className="input" value={modal.creditLimit} onChange={(e) => setModal({ ...modal, creditLimit: +e.target.value })} /></div>
           </div>
-          <button className="btn-primary w-full justify-center mt-4" onClick={save}>Save</button>
+          <button className="btn-primary w-full justify-center mt-4 disabled:opacity-50 disabled:cursor-not-allowed" disabled={!!findByPhone(modal.phone, modal.id)} onClick={save}>Save</button>
         </Modal>
       )}
 

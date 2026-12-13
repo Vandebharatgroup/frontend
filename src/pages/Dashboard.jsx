@@ -198,6 +198,7 @@ export default function Dashboard() {
             <div><label className="label">Date</label><input type="date" className="input" value={transferModal.date} onChange={(e) => setTransferModal({ ...transferModal, date: e.target.value })} /></div>
             <div className="col-span-2"><label className="label">Note (optional)</label><input className="input" value={transferModal.note} onChange={(e) => setTransferModal({ ...transferModal, note: e.target.value })} /></div>
           </div>
+          <p className="text-xs text-slate-400 mt-3">This only credits the destination method - Cash in Hand is not reduced for cash deposits.</p>
           <button className="btn-primary w-full justify-center mt-4" onClick={saveTransfer}>Save</button>
         </Modal>
       )}

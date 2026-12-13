@@ -724,6 +724,38 @@ function AboutSection({ settings }) {
 // Centered so a handful of chips still looks deliberate; the user just swipes
 // or trackpad-scrolls through the row once it overflows, no arrow buttons.
 function CategoryChipBar({ visibleSections, bySection }) {
+  const trackRef = useRef(null);
+  const dragRef = useRef({ down: false, startX: 0, startScroll: 0, moved: false });
+
+  // Laptop/desktop users have neither touch-swipe nor (usually) a horizontal
+  // trackpad gesture, so without this the row is only reachable on mobile.
+  // Vertical mouse-wheel scroll is redirected to horizontal, and a plain
+  // click-and-drag also pans the row.
+  const onWheel = (e) => {
+    const el = trackRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    e.preventDefault();
+    el.scrollLeft += e.deltaY;
+  };
+  const onMouseDown = (e) => {
+    const el = trackRef.current;
+    if (!el) return;
+    dragRef.current = { down: true, startX: e.pageX, startScroll: el.scrollLeft, moved: false };
+  };
+  const onMouseMove = (e) => {
+    const d = dragRef.current;
+    const el = trackRef.current;
+    if (!d.down || !el) return;
+    const delta = e.pageX - d.startX;
+    if (Math.abs(delta) > 3) d.moved = true;
+    el.scrollLeft = d.startScroll - delta;
+  };
+  const endDrag = () => { dragRef.current.down = false; };
+  const onClickCapture = (e) => {
+    if (dragRef.current.moved) { e.preventDefault(); e.stopPropagation(); }
+  };
+
   const renderChip = (s, i) => {
     const theme = SECTION_THEMES[i % SECTION_THEMES.length];
     const Icon = theme.icon;
@@ -744,7 +776,16 @@ function CategoryChipBar({ visibleSections, bySection }) {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 -mt-6 relative z-10">
       <div className="relative bg-white rounded-2xl shadow-lg border border-slate-100 p-4">
-        <div className="flex justify-center gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-smooth px-1">
+        <div
+          ref={trackRef}
+          onWheel={onWheel}
+          onMouseDown={onMouseDown}
+          onMouseMove={onMouseMove}
+          onMouseUp={endDrag}
+          onMouseLeave={endDrag}
+          onClickCapture={onClickCapture}
+          className="flex justify-center gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-smooth px-1 cursor-grab active:cursor-grabbing"
+        >
           {visibleSections.map(renderChip)}
         </div>
       </div>

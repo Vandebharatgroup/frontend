@@ -46,11 +46,11 @@ export default function Repairs() {
   };
 
   const remove = async (r) => {
-    if (r.advancePayment > 0) {
-      toast.error("Cannot delete a repair job that already has an advance payment recorded against it");
-      return;
-    }
-    if (!(await confirm("Delete this repair job? Any spare parts used will be restored to stock. This cannot be undone.", "Confirm Delete"))) return;
+    const warnings = [];
+    if (r.advancePayment > 0) warnings.push(`the ${money(r.advancePayment)} advance payment recorded on it`);
+    if (r.status === "Delivered") warnings.push("its revenue already counted in Profit & Loss");
+    const extra = warnings.length ? ` This will also remove ${warnings.join(" and ")}.` : "";
+    if (!(await confirm(`Delete this repair job? Any spare parts used will be restored to stock.${extra} This cannot be undone.`, "Confirm Delete"))) return;
     try {
       await RepairsService.remove(r.id);
       toast.success("Repair job deleted and parts stock restored");
@@ -93,11 +93,7 @@ export default function Repairs() {
                     <td><Badge text={r.status} color={statusColor(r.status)} /></td>
                     <td className="text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <button className="text-slate-400 hover:text-brand-600 mr-2" title="Edit" onClick={() => setModal({ ...empty, ...r })}><Pencil size={15} /></button>
-                      {r.advancePayment > 0 ? (
-                        <span className="text-slate-300" title="Cannot delete - advance payment already recorded"><Trash2 size={15} /></span>
-                      ) : (
-                        <button className="text-slate-400 hover:text-red-600" title="Delete" onClick={() => remove(r)}><Trash2 size={15} /></button>
-                      )}
+                      <button className="text-slate-400 hover:text-red-600" title="Delete" onClick={() => remove(r)}><Trash2 size={15} /></button>
                     </td>
                   </tr>
                 ))}

@@ -14,7 +14,7 @@ import { openPdfForPrint } from "../pdfPrint.js";
 const STATUSES = ["Received", "Diagnosing", "Waiting for Parts", "Repairing", "Ready for Delivery", "Delivered", "Cancelled"];
 const statusColor = (s) => s === "Delivered" ? "green" : s === "Cancelled" ? "red" : s === "Ready for Delivery" ? "blue" : "amber";
 
-const empty = { customerId: "", brand: "", model: "", imei: "", color: "", deviceCondition: "", reportedProblem: "", accessoriesReceived: "", estimatedCost: 0, serviceCharge: 0, gstRate: 0, advancePayment: 0, assignedTechnician: "", expectedDeliveryDate: "" };
+const empty = { customerId: "", brand: "", model: "", imei: "", color: "", deviceCondition: "", reportedProblem: "", accessoriesReceived: "", estimatedCost: 0, serviceCharge: 0, gstRate: 0, advancePayment: 0, paymentMethod: "Cash", assignedTechnician: "", expectedDeliveryDate: "" };
 
 export default function Repairs() {
   const [list, setList] = useState([]);
@@ -52,7 +52,7 @@ export default function Repairs() {
     lineCount += wrappedProblem.length;
     const wrappedParts = rep.partsUsed.map((p) => estimate.splitTextToSize(p.name, CONTENT_WIDTH));
     wrappedParts.forEach((lines) => { lineCount += lines.length + 1; });
-    lineCount += 6; // totals + paid/due + footer
+    lineCount += 7; // totals + paid/due + payment mode + footer
     if (Number(rep.gst) > 0) lineCount += 2; // subtotal + (igst) or (cgst+sgst, +1 more)
     if (Number(rep.gst) > 0 && !(Number(rep.igst) > 0)) lineCount += 1;
 
@@ -105,7 +105,8 @@ export default function Repairs() {
     doc.text(`Total:`, MARGIN, y); doc.text(`Rs. ${rep.finalCost}`, PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE + 1;
     doc.setFontSize(8);
     doc.text(`Advance Paid:`, MARGIN, y); doc.text(String(rep.advancePayment), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
-    doc.text(`Balance Due:`, MARGIN, y); doc.text(String(rep.remainingPayment), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE + 1;
+    doc.text(`Balance Due:`, MARGIN, y); doc.text(String(rep.remainingPayment), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
+    doc.text(`Payment Mode:`, MARGIN, y); doc.text(rep.paymentMethod || "Cash", PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE + 1;
 
     dashLine(doc, y); y += LINE;
     center(doc, "Thank you for your business!", y);
@@ -216,6 +217,12 @@ export default function Repairs() {
             <div><label className="label">Assigned Technician</label><input className="input" value={modal.assignedTechnician} onChange={(e) => setModal({ ...modal, assignedTechnician: e.target.value })} /></div>
             <div><label className="label">Service Charge</label><input type="number" className="input" value={modal.serviceCharge} onChange={(e) => setModal({ ...modal, serviceCharge: +e.target.value })} /></div>
             <div><label className="label">Advance Payment</label><input type="number" className="input" value={modal.advancePayment} onChange={(e) => setModal({ ...modal, advancePayment: +e.target.value })} /></div>
+            <div>
+              <label className="label">Payment Method</label>
+              <select className="input" value={modal.paymentMethod} onChange={(e) => setModal({ ...modal, paymentMethod: e.target.value })}>
+                {["Cash", "UPI", "Card", "Bank Transfer"].map((m) => <option key={m}>{m}</option>)}
+              </select>
+            </div>
             <div className="col-span-2 flex items-center gap-2">
               <input type="checkbox" id="applyGst" checked={modal.gstRate > 0} onChange={(e) => setModal({ ...modal, gstRate: e.target.checked ? 18 : 0 })} />
               <label htmlFor="applyGst" className="text-sm">Apply GST on this bill</label>
@@ -281,6 +288,7 @@ export default function Repairs() {
             <div className="flex justify-between font-semibold"><span>Final Cost</span><span>{money(view.finalCost)}</span></div>
             <div className="flex justify-between"><span>Advance Paid</span><span>{money(view.advancePayment)}</span></div>
             <div className="flex justify-between"><span>Remaining</span><span>{money(view.remainingPayment)}</span></div>
+            <div className="flex justify-between"><span>Payment Method</span><span>{view.paymentMethod || "Cash"}</span></div>
           </div>
           <button className="btn-primary w-full justify-center mt-4" onClick={() => downloadPdf(view)}><Printer size={16} />Print / Download Bill</button>
         </Modal>

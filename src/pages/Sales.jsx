@@ -39,7 +39,7 @@ export default function Sales() {
     let lineCount = 10; // header block + invoice/customer/date + separators
     const wrappedNames = sale.items.map((it) => estimate.splitTextToSize(it.productName, CONTENT_WIDTH));
     wrappedNames.forEach((lines) => { lineCount += lines.length + 1; });
-    lineCount += 7; // totals + paid/due + footer (GST split into CGST+SGST adds a line)
+    lineCount += 8; // totals + paid/due + payment mode + footer (GST split into CGST+SGST adds a line)
 
     const doc = new jsPDF({ unit: "mm", format: [PAGE_WIDTH, lineCount * LINE + MARGIN * 2] });
 
@@ -74,7 +74,8 @@ export default function Sales() {
     doc.text(`Total:`, MARGIN, y); doc.text(`Rs. ${sale.total}`, PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE + 1;
     doc.setFontSize(8);
     doc.text(`Paid:`, MARGIN, y); doc.text(String(sale.amountPaid), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
-    doc.text(`Balance Due:`, MARGIN, y); doc.text(String(sale.remaining), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE + 1;
+    doc.text(`Balance Due:`, MARGIN, y); doc.text(String(sale.remaining), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
+    doc.text(`Payment Mode:`, MARGIN, y); doc.text(sale.paymentMethod || "Cash", PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE + 1;
 
     dashLine(doc, y); y += LINE;
     center(doc, "Thank you for your business!", y);

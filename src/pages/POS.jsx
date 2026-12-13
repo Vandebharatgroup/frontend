@@ -198,6 +198,7 @@ export default function POS() {
     y += 1;
     row("Paid", Number(sale.amountPaid).toFixed(2));
     row("Balance Due", Number(sale.remaining).toFixed(2));
+    row("Payment Mode", sale.paymentMethod || "Cash");
     dashedLine();
 
     doc.setFont("helvetica", "italic");

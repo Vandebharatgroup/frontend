@@ -7,7 +7,10 @@ import { CatalogProductsService } from "../../services/catalogProducts.service.j
 import { Modal, Empty, Badge } from "../../components/Common.jsx";
 import { useToast } from "../../components/Toast.jsx";
 import { useConfirm } from "../../components/ConfirmDialog.jsx";
+import { compressImage } from "../../utils/imageCompress.js";
 import { Smartphone, Plus, Pencil, Trash2, ExternalLink, Search } from "lucide-react";
+
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
 const TABS = ["Site Content", "Sections", "Products"];
 
@@ -34,6 +37,26 @@ export default function CatalogAdmin() {
     CatalogProductsService.getAll().then(setProducts);
   };
   useEffect(() => { loadAll(); }, []);
+
+  // Shared by the logo/hero/product image inputs: validates the picked file,
+  // downscales + re-encodes it in the browser (so a multi-MB phone photo
+  // doesn't get uploaded as-is - slow on mobile data, and can silently fail
+  // against the server's upload size limit with no useful error), then
+  // hands the result to the given setter.
+  const handleImageSelect = async (file, setFile) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      return toast.error("Please choose an image file (JPEG, PNG, WebP or GIF).");
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      return toast.error("That image is too large (max 15MB). Try a smaller photo.");
+    }
+    try {
+      setFile(await compressImage(file));
+    } catch {
+      toast.error("Could not process that image. Try a different file.");
+    }
+  };
 
   const saveSettings = async () => {
     try {
@@ -127,7 +150,7 @@ export default function CatalogAdmin() {
                     <button type="button" className="btn-danger" onClick={removeLogo}><Trash2 size={14} /> Remove</button>
                   </div>
                 )}
-                <input type="file" accept="image/*" className="input" onChange={(e) => setLogoFile(e.target.files[0])} />
+                <input type="file" accept="image/*" className="input" onChange={(e) => handleImageSelect(e.target.files[0], setLogoFile)} />
               </div>
               <div className="col-span-2"><label className="label">Hero Heading</label><input className="input" value={settings.heroHeading} onChange={(e) => setSettings({ ...settings, heroHeading: e.target.value })} /></div>
               <div className="col-span-2"><label className="label">Hero Subheading</label><input className="input" value={settings.heroSubheading} onChange={(e) => setSettings({ ...settings, heroSubheading: e.target.value })} /></div>
@@ -139,7 +162,7 @@ export default function CatalogAdmin() {
                     <button type="button" className="btn-danger" onClick={removeHeroImage}><Trash2 size={14} /> Remove</button>
                   </div>
                 )}
-                <input type="file" accept="image/*" className="input" onChange={(e) => setHeroFile(e.target.files[0])} />
+                <input type="file" accept="image/*" className="input" onChange={(e) => handleImageSelect(e.target.files[0], setHeroFile)} />
               </div>
               <div className="col-span-2"><label className="label">About Text</label><textarea className="input" rows={3} value={settings.aboutText} onChange={(e) => setSettings({ ...settings, aboutText: e.target.value })} /></div>
               <div><label className="label">Phone</label><input className="input" value={settings.phone} onChange={(e) => setSettings({ ...settings, phone: e.target.value })} /></div>
@@ -329,7 +352,7 @@ export default function CatalogAdmin() {
               )}
               <input
                 type="file" accept="image/*" className="input"
-                onChange={(e) => { setProductImageFile(e.target.files[0]); setProductModal({ ...productModal, removeImage: false }); }}
+                onChange={(e) => { handleImageSelect(e.target.files[0], setProductImageFile); setProductModal({ ...productModal, removeImage: false }); }}
               />
             </div>
             <label className="flex items-center gap-2 text-sm text-slate-600 col-span-2">

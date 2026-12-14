@@ -9,10 +9,15 @@ async function request(path, options = {}) {
   const headers = { ...(isForm ? {} : { "Content-Type": "application/json" }), ...options.headers };
   const token = getCatalogToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(BASE + path, { ...options, headers });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Request failed");
-  return data;
+  let res;
+  try {
+    res = await fetch(BASE + path, { ...options, headers });
+  } catch {
+    throw new Error("Could not reach the server. Check your connection and try again.");
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error || `Request failed (HTTP ${res.status})`);
+  return data ?? {};
 }
 
 export const catalogApi = {

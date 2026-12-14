@@ -28,6 +28,7 @@ export default function CatalogAdmin() {
   const [productSectionFilter, setProductSectionFilter] = useState("all");
   const [productSearch, setProductSearch] = useState("");
   const [productImageFile, setProductImageFile] = useState(null);
+  const [imageProcessing, setImageProcessing] = useState(false);
   const toast = useToast();
   const confirm = useConfirm();
 
@@ -51,14 +52,18 @@ export default function CatalogAdmin() {
     if (file.size > MAX_IMAGE_BYTES) {
       return toast.error("That image is too large (max 15MB). Try a smaller photo.");
     }
+    setImageProcessing(true);
     try {
       setFile(await compressImage(file));
     } catch {
       toast.error("Could not process that image. Try a different file.");
+    } finally {
+      setImageProcessing(false);
     }
   };
 
   const saveSettings = async () => {
+    if (imageProcessing) return toast.error("Still processing the image, please wait a moment.");
     try {
       const updated = await CatalogSettingsService.update(settings, heroFile, logoFile);
       setSettings(updated); setHeroFile(null); setLogoFile(null);
@@ -100,6 +105,7 @@ export default function CatalogAdmin() {
 
   const saveProduct = async () => {
     if (!productModal.name) return toast.error("Product name is required");
+    if (imageProcessing) return toast.error("Still processing the image, please wait a moment.");
     try {
       if (productModal.id) await CatalogProductsService.update(productModal.id, productModal, productImageFile);
       else await CatalogProductsService.create(productModal, productImageFile);
@@ -170,7 +176,9 @@ export default function CatalogAdmin() {
               <div><label className="label">Contact Email</label><input className="input" value={settings.email} onChange={(e) => setSettings({ ...settings, email: e.target.value })} /></div>
               <div><label className="label">Address</label><input className="input" value={settings.address} onChange={(e) => setSettings({ ...settings, address: e.target.value })} /></div>
             </div>
-            <button className="btn-primary mt-4" onClick={saveSettings}>Save Content</button>
+            <button className="btn-primary mt-4" onClick={saveSettings} disabled={imageProcessing}>
+              {imageProcessing ? "Processing image…" : "Save Content"}
+            </button>
           </div>
         )}
 
@@ -223,7 +231,7 @@ export default function CatalogAdmin() {
                   />
                 </div>
               </div>
-              <button className="btn-primary" onClick={() => setProductModal({ sectionId: sections[0]?.id || "", name: "", description: "", price: "", inStock: true, visible: true, sortOrder: products.length, tag: "", onSale: false, salePrice: "" })}><Plus size={16} />New Product</button>
+              <button className="btn-primary" onClick={() => { setProductModal({ sectionId: sections[0]?.id || "", name: "", description: "", price: "", inStock: true, visible: true, sortOrder: products.length, tag: "", onSale: false, salePrice: "" }); setProductImageFile(null); }}><Plus size={16} />New Product</button>
             </div>
             <div className="card overflow-x-auto">
               {(() => {
@@ -259,7 +267,7 @@ export default function CatalogAdmin() {
                         <td>{p.inStock ? <Badge text="In Stock" color="green" /> : <Badge text="Out of Stock" color="red" />}</td>
                         <td>{p.visible ? <Badge text="Visible" color="green" /> : <Badge text="Hidden" color="slate" />}</td>
                         <td className="text-right">
-                          <button className="text-slate-400 hover:text-brand-600 mr-2" onClick={() => setProductModal(p)}><Pencil size={15} /></button>
+                          <button className="text-slate-400 hover:text-brand-600 mr-2" onClick={() => { setProductModal(p); setProductImageFile(null); }}><Pencil size={15} /></button>
                           <button className="text-slate-400 hover:text-red-600" onClick={() => removeProduct(p)}><Trash2 size={15} /></button>
                         </td>
                       </tr>
@@ -297,7 +305,11 @@ export default function CatalogAdmin() {
           title={productModal.id ? "Edit Product" : "New Product"}
           onClose={() => { setProductModal(null); setProductImageFile(null); }}
           wide
-          footer={<button className="btn-primary w-full justify-center" onClick={saveProduct}>Save Product</button>}
+          footer={
+            <button className="btn-primary w-full justify-center" onClick={saveProduct} disabled={imageProcessing}>
+              {imageProcessing ? "Processing image…" : "Save Product"}
+            </button>
+          }
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-2"><label className="label">Name</label><input className="input" value={productModal.name} onChange={(e) => setProductModal({ ...productModal, name: e.target.value })} autoFocus /></div>
@@ -351,6 +363,7 @@ export default function CatalogAdmin() {
                 </div>
               )}
               <input
+                key={productModal.id || "new"}
                 type="file" accept="image/*" className="input"
                 onChange={(e) => { handleImageSelect(e.target.files[0], setProductImageFile); setProductModal({ ...productModal, removeImage: false }); }}
               />

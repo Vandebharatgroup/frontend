@@ -103,6 +103,7 @@ export default function Dashboard() {
         <StatCard label="Low Stock Products" value={d.lowStockCount} color={d.lowStockCount > 0 ? "red" : "slate"} />
         <StatCard label="Pending Repair Jobs" value={d.pendingRepairs} color="amber" />
         <StatCard label="Completed Repair Jobs" value={d.completedRepairs} color="green" />
+        <StatCard label="Repair Revenue" value={money(d.repairRevenue)} color="green" />
         <StatCard label="Total Purchase Amount" value={money(d.totalPurchases)} />
       </div>
 

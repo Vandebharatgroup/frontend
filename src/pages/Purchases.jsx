@@ -3,7 +3,7 @@ import { money, fmtDate } from "../api.js";
 import { PurchasesService } from "../services/purchases.service.js";
 import { ProductsService } from "../services/products.service.js";
 import { SuppliersService } from "../services/suppliers.service.js";
-import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, SearchInput, DatePresetBar, datePreset } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, SearchInput, DatePresetBar, datePreset, StatCard } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
 import { Plus, Trash2, UserPlus, Pencil } from "lucide-react";
@@ -29,6 +29,8 @@ export default function Purchases() {
     (!q || [p.invoiceNo, p.supplierName].join(" ").toLowerCase().includes(q.toLowerCase()))
   ), [list, q, from, to]);
   const { page, setPage, totalPages, pageItems, total, start } = usePagination(filtered);
+  const totalAmount = useMemo(() => filtered.reduce((s, x) => s + Number(x.total), 0), [filtered]);
+  const totalDue = useMemo(() => filtered.reduce((s, x) => s + Math.max(Number(x.remaining), 0), 0), [filtered]);
 
   const openNew = () => setModal({ supplierId: "", items: [], amountPaid: 0, paymentMethod: "Cash", notes: "" });
   const openEdit = (p) => setModal({
@@ -96,6 +98,11 @@ export default function Purchases() {
   return (
     <div>
       <PageHeader title="Purchases" action={<button className="btn-primary" onClick={openNew}><Plus size={16} />New Purchase</button>} />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+        <StatCard label="Total Purchases" value={money(totalAmount)} color="blue" />
+        <StatCard label="Entries" value={filtered.length} />
+        <StatCard label="Total Payable" value={money(totalDue)} color={totalDue > 0 ? "red" : "slate"} />
+      </div>
       <div className="card mb-4 flex flex-wrap items-end gap-3">
         <div><label className="label">From</label><input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
         <div><label className="label">To</label><input type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} /></div>

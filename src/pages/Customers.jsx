@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { money, fmtDate } from "../api.js";
 import { CustomersService } from "../services/customers.service.js";
 import { SalesService } from "../services/sales.service.js";
-import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, StateSelect } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, StateSelect, StatCard } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
 import { Plus, Trash2, Pencil, Search } from "lucide-react";
@@ -31,6 +31,9 @@ export default function Customers() {
     return { total, due, count: rows.length };
   };
 
+  const totalDue = useMemo(() => list.reduce((s, c) => s + stats(c.id).due, 0), [list, sales]);
+  const vipCount = useMemo(() => list.filter((c) => c.group === "VIP").length, [list]);
+
   const findByPhone = (phone, excludeId) => {
     const p = (phone || "").trim();
     if (!p) return null;
@@ -57,6 +60,11 @@ export default function Customers() {
   return (
     <div>
       <PageHeader title="Customers" action={<button className="btn-primary" onClick={() => setModal({ ...empty })}><Plus size={16} />Add Customer</button>} />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+        <StatCard label="Total Customers" value={list.length} />
+        <StatCard label="Total Outstanding Due" value={money(totalDue)} color={totalDue > 0 ? "red" : "slate"} />
+        <StatCard label="VIP Customers" value={vipCount} color="amber" />
+      </div>
       <div className="relative max-w-sm mb-4">
         <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
         <input className="input pl-8" placeholder="Search customers..." value={q} onChange={(e) => setQ(e.target.value)} />

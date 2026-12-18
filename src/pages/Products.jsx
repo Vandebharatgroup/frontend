@@ -3,7 +3,7 @@ import { money } from "../api.js";
 import { ProductsService } from "../services/products.service.js";
 import { CategoriesService } from "../services/categories.service.js";
 import { SuppliersService } from "../services/suppliers.service.js";
-import { PageHeader, Modal, Empty, Badge, Pagination, usePagination } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, StatCard } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
 import { Plus, Trash2, Pencil, Search } from "lucide-react";
@@ -37,6 +37,8 @@ export default function Products() {
   const { page, setPage, totalPages, pageItems, total, start } = usePagination(filtered);
 
   const catName = (id) => (cats.find((c) => c.id === id) || {}).name || "-";
+  const lowStockCount = useMemo(() => list.filter((p) => p.currentStock <= p.minStockAlert).length, [list]);
+  const stockValue = useMemo(() => list.reduce((s, p) => s + Number(p.currentStock) * Number(p.purchasePrice), 0), [list]);
 
   const save = async () => {
     setErr("");
@@ -71,6 +73,11 @@ export default function Products() {
       <PageHeader title="Products & Inventory" action={
         <button className="btn-primary" onClick={() => setModal({ ...empty })}><Plus size={16} />Add Product</button>
       } />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+        <StatCard label="Total Products" value={list.length} />
+        <StatCard label="Low Stock" value={lowStockCount} color={lowStockCount > 0 ? "red" : "slate"} />
+        <StatCard label="Total Stock Value" value={money(stockValue)} color="blue" />
+      </div>
       <div className="flex gap-3 mb-4">
         <div className="relative flex-1 max-w-sm">
           <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />

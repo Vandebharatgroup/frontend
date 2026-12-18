@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { money, fmtDate } from "../api.js";
 import { SalesService } from "../services/sales.service.js";
 import { SettingsService } from "../services/settings.service.js";
-import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, DatePresetBar, datePreset } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, DatePresetBar, datePreset, StatCard } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
-import { Search, RotateCcw, Printer, Trash2 } from "lucide-react";
+import { Search, RotateCcw, Printer, Trash2, Eye } from "lucide-react";
 import { jsPDF } from "jspdf";
 import { openPdfForPrint } from "../pdfPrint.js";
 
@@ -89,6 +89,8 @@ export default function Sales() {
     (!q || [s.invoiceNo, s.customerName].join(" ").toLowerCase().includes(q.toLowerCase()))
   ), [list, q, from, to]);
   const { page, setPage, totalPages, pageItems, total, start } = usePagination(filtered);
+  const totalRevenue = useMemo(() => filtered.reduce((s, x) => s + (x.status !== "return" ? Number(x.total) : 0), 0), [filtered]);
+  const totalDue = useMemo(() => filtered.reduce((s, x) => s + Math.max(Number(x.remaining), 0), 0), [filtered]);
 
   const doReturn = async (id) => {
     if (!(await confirm("Process a full return for this sale? Stock will be restored.", "Confirm Sales Return"))) return;
@@ -111,6 +113,11 @@ export default function Sales() {
   return (
     <div>
       <PageHeader title="Sales History" />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+        <StatCard label="Total Sales Revenue" value={money(totalRevenue)} color="blue" />
+        <StatCard label="Entries" value={filtered.length} />
+        <StatCard label="Total Due" value={money(totalDue)} color={totalDue > 0 ? "red" : "slate"} />
+      </div>
       <div className="card mb-4 flex flex-wrap items-end gap-3">
         <div><label className="label">From</label><input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
         <div><label className="label">To</label><input type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} /></div>
@@ -124,25 +131,29 @@ export default function Sales() {
         {filtered.length === 0 ? <Empty text="No sales found." /> : (
           <>
             <table className="data-table">
-              <thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Total</th><th>Paid</th><th>Due</th><th>Status</th><th></th></tr></thead>
+              <thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Total Product</th><th>Total</th><th>Paid</th><th>Due</th><th>Status</th><th></th></tr></thead>
               <tbody>
                 {pageItems.map((s) => (
                   <tr key={s.id}>
                     <td className="font-medium cursor-pointer text-brand-600" onClick={() => setView(s)}>{s.invoiceNo}</td>
                     <td>{s.customerName}</td>
                     <td>{fmtDate(s.date)}</td>
+                    <td>{s.items.length}</td>
                     <td>{money(s.total)}</td>
                     <td>{money(s.amountPaid)}</td>
                     <td>{s.remaining > 0 ? <Badge text={money(s.remaining)} color="red" /> : <Badge text="Paid" color="green" />}</td>
                     <td><Badge text={s.status} color={s.status === "return" ? "amber" : "blue"} /></td>
                     <td className="whitespace-nowrap">
-                      <button onClick={() => downloadPdf(s)} className="text-slate-400 hover:text-brand-600 mr-2" title="Print / Download Invoice"><Printer size={15} /></button>
-                      {s.status === "completed" && <button onClick={() => doReturn(s.id)} className="text-slate-400 hover:text-red-600 mr-2" title="Return"><RotateCcw size={15} /></button>}
-                      {s.amountPaid > 0 ? (
-                        <span className="text-slate-300 cursor-not-allowed" title="Cannot delete - payment already recorded, use Return instead"><Trash2 size={15} /></span>
-                      ) : (
-                        <button onClick={() => remove(s)} className="text-slate-400 hover:text-red-600" title="Delete"><Trash2 size={15} /></button>
-                      )}
+                      <div className="flex items-center gap-2 flex-nowrap">
+                        <button onClick={() => setView(s)} className="text-slate-400 hover:text-brand-600" title="View Details"><Eye size={15} /></button>
+                        <button onClick={() => downloadPdf(s)} className="text-slate-400 hover:text-brand-600" title="Print / Download Invoice"><Printer size={15} /></button>
+                        {s.status === "completed" && <button onClick={() => doReturn(s.id)} className="text-slate-400 hover:text-red-600" title="Return"><RotateCcw size={15} /></button>}
+                        {s.amountPaid > 0 ? (
+                          <span className="text-slate-300 cursor-not-allowed" title="Cannot delete - payment already recorded, use Return instead"><Trash2 size={15} /></span>
+                        ) : (
+                          <button onClick={() => remove(s)} className="text-slate-400 hover:text-red-600" title="Delete"><Trash2 size={15} /></button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

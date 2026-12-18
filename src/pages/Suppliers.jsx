@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { money, fmtDate } from "../api.js";
 import { SuppliersService } from "../services/suppliers.service.js";
 import { PurchasesService } from "../services/purchases.service.js";
-import { PageHeader, Modal, Empty, Badge, Pagination, usePagination } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, StatCard } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
 import { Plus, Trash2, Pencil, Search } from "lucide-react";
@@ -29,6 +29,9 @@ export default function Suppliers() {
     return { total: rows.reduce((s, x) => s + Number(x.total), 0), due: rows.reduce((s, x) => s + Math.max(Number(x.remaining), 0), 0) };
   };
 
+  const totalPayable = useMemo(() => list.reduce((s, x) => s + stats(x.id).due, 0), [list, purchases]);
+  const totalPurchased = useMemo(() => purchases.reduce((s, p) => s + Number(p.total), 0), [purchases]);
+
   const save = async () => {
     if (!modal.name?.trim()) return;
     try {
@@ -46,6 +49,11 @@ export default function Suppliers() {
   return (
     <div>
       <PageHeader title="Suppliers" action={<button className="btn-primary" onClick={() => setModal({ ...empty })}><Plus size={16} />Add Supplier</button>} />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+        <StatCard label="Total Suppliers" value={list.length} />
+        <StatCard label="Total Payable" value={money(totalPayable)} color={totalPayable > 0 ? "red" : "slate"} />
+        <StatCard label="Total Purchases" value={money(totalPurchased)} color="blue" />
+      </div>
       <div className="relative max-w-sm mb-4">
         <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
         <input className="input pl-8" placeholder="Search suppliers..." value={q} onChange={(e) => setQ(e.target.value)} />

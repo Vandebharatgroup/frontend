@@ -4,7 +4,7 @@ import { RepairsService } from "../services/repairs.service.js";
 import { CustomersService } from "../services/customers.service.js";
 import { ProductsService } from "../services/products.service.js";
 import { SettingsService } from "../services/settings.service.js";
-import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, SearchInput, DatePresetBar, datePreset, SearchableSelect } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, SearchInput, DatePresetBar, datePreset, SearchableSelect, StatCard } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
 import { Plus, Wrench, Pencil, Trash2, Printer } from "lucide-react";
@@ -118,6 +118,8 @@ export default function Repairs() {
     (!q || [r.repairId, r.customerName, r.brand, r.model, r.reportedProblem].join(" ").toLowerCase().includes(q.toLowerCase()))
   ), [list, q, from, to]);
   const { page, setPage, totalPages, pageItems, total, start } = usePagination(filtered);
+  const inProgressCount = useMemo(() => filtered.filter((r) => r.status !== "Delivered" && r.status !== "Cancelled").length, [filtered]);
+  const repairRevenue = useMemo(() => filtered.reduce((s, r) => s + (r.status === "Delivered" ? Number(r.finalCost) : 0), 0), [filtered]);
 
   const save = async () => {
     try {
@@ -163,6 +165,11 @@ export default function Repairs() {
   return (
     <div>
       <PageHeader title="Mobile Repair Management" action={<button className="btn-primary" onClick={() => setModal({ ...empty })}><Plus size={16} />New Repair Job</button>} />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+        <StatCard label="Total Repair Jobs" value={filtered.length} />
+        <StatCard label="In Progress" value={inProgressCount} color="amber" />
+        <StatCard label="Repair Revenue" value={money(repairRevenue)} color="green" />
+      </div>
       <div className="card mb-4 flex flex-wrap items-end gap-3">
         <div><label className="label">From</label><input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
         <div><label className="label">To</label><input type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} /></div>

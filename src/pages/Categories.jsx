@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { fmtDate } from "../api.js";
 import { CategoriesService } from "../services/categories.service.js";
-import { PageHeader, Modal, Empty, Pagination, usePagination, SearchInput } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, Pagination, usePagination, SearchInput, StatCard } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
 import { Plus, Trash2, Pencil } from "lucide-react";
@@ -37,6 +37,9 @@ export default function Categories() {
       <PageHeader title="Product Categories" action={
         <button className="btn-primary" onClick={() => setModal({ name: "" })}><Plus size={16} />Add Category</button>
       } />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+        <StatCard label="Total Categories" value={list.length} />
+      </div>
       <SearchInput value={q} onChange={setQ} placeholder="Search categories..." />
       <div className="card overflow-x-auto">
         {filtered.length === 0 ? <Empty text="No categories found." /> : (

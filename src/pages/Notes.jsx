@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { fmtDate } from "../api.js";
 import { NotesService } from "../services/notes.service.js";
-import { PageHeader, Modal, Empty, SearchInput } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, SearchInput, StatCard } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
 import { Plus, Pencil, Trash2, X, GripVertical } from "lucide-react";
@@ -65,6 +65,9 @@ export default function Notes() {
   return (
     <div>
       <PageHeader title="Notes" action={<button className="btn-primary" onClick={() => setModal(empty())}><Plus size={16} />Add Note</button>} />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+        <StatCard label="Total Notes" value={list.length} />
+      </div>
       <SearchInput value={q} onChange={setQ} placeholder="Search notes..." />
 
       {filtered.length === 0 ? (

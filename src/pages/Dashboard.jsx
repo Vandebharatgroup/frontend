@@ -5,7 +5,7 @@ import { CashTransfersService } from "../services/cashTransfers.service.js";
 import { PageHeader, StatCard, Empty, DatePresetBar, datePreset, Modal } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
-import { Trash2, ArrowRightLeft } from "lucide-react";
+import { Trash2, ArrowRightLeft, ChevronDown, ChevronUp } from "lucide-react";
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, Legend, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 
 const TRANSFER_METHODS = ["Cash", "UPI", "Card", "Bank Transfer"];
@@ -29,6 +29,7 @@ export default function Dashboard() {
   const [to, setTo] = useState("");
   const [transfers, setTransfers] = useState([]);
   const [transferModal, setTransferModal] = useState(null);
+  const [showDetails, setShowDetails] = useState(false);
   const toast = useToast();
   const confirm = useConfirm();
 
@@ -84,28 +85,68 @@ export default function Dashboard() {
       <p className="text-xs text-slate-400 -mt-4 mb-6">
         Date range applies to Total Sales, Purchases, Profit, Expenses, Other Income, Cash in Hand, Bank Balance, Receivables, Payables, Repair Jobs and the charts below. Today's figures, Total Stock Value, Low Stock Products and the 14-day trend always reflect right now - there's no historical daily stock snapshot to filter.
       </p>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
         <StatCard label="Today's Sales" value={money(d.todaySales)} color="blue" />
-        <StatCard label="Today's Purchases" value={money(d.todayPurchases)} color="amber" />
         <StatCard label="Total Sales Revenue" value={money(d.totalSales)} color="blue" />
-        <StatCard label="Gross Profit" value={money(d.grossProfit)} color="green" />
         <StatCard label="Net Profit" value={money(d.netProfit)} color={d.netProfit >= 0 ? "green" : "red"} />
-        <StatCard label="Total Stock Value" value={money(d.stockValue)} />
         <StatCard label="Cash in Hand" value={money(d.cashInHand)} />
-        <StatCard label="Bank Balance" value={money(d.bankBalance)} />
-        {(d.methodBalances || []).map((m) => (
-          <StatCard key={m.method} label={m.method} value={money(m.balance)} />
-        ))}
-        <StatCard label="Customer Receivables" value={money(d.receivables)} color="amber" />
-        <StatCard label="Supplier Payables" value={money(d.payables)} color="red" />
-        <StatCard label="Total Expenses" value={money(d.totalExpenses)} />
-        <StatCard label="Other Income" value={money(d.otherIncome)} color="green" />
-        <StatCard label="Low Stock Products" value={d.lowStockCount} color={d.lowStockCount > 0 ? "red" : "slate"} />
-        <StatCard label="Pending Repair Jobs" value={d.pendingRepairs} color="amber" />
-        <StatCard label="Completed Repair Jobs" value={d.completedRepairs} color="green" />
-        <StatCard label="Repair Revenue" value={money(d.repairRevenue)} color="green" />
-        <StatCard label="Total Purchase Amount" value={money(d.totalPurchases)} />
       </div>
+
+      <button className="btn-secondary mb-6" onClick={() => setShowDetails((v) => !v)}>
+        {showDetails ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+        {showDetails ? "Hide Details" : "Show More Details"}
+      </button>
+
+      {showDetails && (
+        <div className="mb-6 space-y-5">
+          <div>
+            <h4 className="text-xs font-semibold text-slate-500 uppercase mb-2">Profit & Expenses</h4>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <StatCard label="Gross Profit" value={money(d.grossProfit)} color="green" />
+              <StatCard label="Total Expenses" value={money(d.totalExpenses)} />
+              <StatCard label="Other Income" value={money(d.otherIncome)} color="green" />
+              <StatCard label="Today's Purchases" value={money(d.todayPurchases)} color="amber" />
+              <StatCard label="Total Purchase Amount" value={money(d.totalPurchases)} />
+            </div>
+          </div>
+
+          <div>
+            <h4 className="text-xs font-semibold text-slate-500 uppercase mb-2">Cash & Bank</h4>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <StatCard label="Bank Balance" value={money(d.bankBalance)} />
+              {(d.methodBalances || []).map((m) => (
+                <StatCard key={m.method} label={m.method} value={money(m.balance)} />
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h4 className="text-xs font-semibold text-slate-500 uppercase mb-2">Receivables & Payables</h4>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <StatCard label="Customer Receivables" value={money(d.receivables)} color="amber" />
+              <StatCard label="Supplier Payables" value={money(d.payables)} color="red" />
+            </div>
+          </div>
+
+          <div>
+            <h4 className="text-xs font-semibold text-slate-500 uppercase mb-2">Inventory</h4>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <StatCard label="Total Stock Value" value={money(d.stockValue)} />
+              <StatCard label="Low Stock Products" value={d.lowStockCount} color={d.lowStockCount > 0 ? "red" : "slate"} />
+            </div>
+          </div>
+
+          <div>
+            <h4 className="text-xs font-semibold text-slate-500 uppercase mb-2">Repairs</h4>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <StatCard label="Pending Repair Jobs" value={d.pendingRepairs} color="amber" />
+              <StatCard label="Completed Repair Jobs" value={d.completedRepairs} color="green" />
+              <StatCard label="Repair Revenue" value={money(d.repairRevenue)} color="green" />
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
         <div className="card">

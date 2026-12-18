@@ -48,7 +48,7 @@ export default function POS() {
 
   const editCustomItem = (i) => {
     const c = cart[i];
-    setCustomItem({ editIndex: i, name: c.name, qty: c.qty, rate: c.rate, gstRate: c.gstRate });
+    setCustomItem({ editIndex: i, name: c.name, qty: c.qty, rate: c.rate, gstRate: c.gstRate, costPrice: c.costPrice });
   };
 
   const addCustomItem = () => {
@@ -59,6 +59,7 @@ export default function POS() {
     const item = {
       productId: null, name: customItem.name, qty: Number(customItem.qty),
       rate: Number(customItem.rate), gstRate: Number(customItem.gstRate),
+      costPrice: Number(customItem.costPrice || 0),
       stock: Infinity, isCustom: true, imei: null,
     };
     if (customItem.editIndex !== undefined) {
@@ -93,7 +94,7 @@ export default function POS() {
         customerId,
         items: cart.map((c) => ({
           productId: c.productId, qty: c.qty, rate: c.rate, gstRate: c.gstRate, imei: c.imei,
-          ...(c.isCustom ? { name: c.name } : {}),
+          ...(c.isCustom ? { name: c.name, costPrice: c.costPrice } : {}),
         })),
         discount: Number(discount || 0), amountPaid: amountPaid === "" ? total : Number(amountPaid), paymentMethod
       });
@@ -238,7 +239,7 @@ export default function POS() {
                 </div>
               )}
             </div>
-            <button className="btn-secondary whitespace-nowrap" onClick={() => setCustomItem({ name: "", qty: 1, rate: 0, gstRate: 18 })}>
+            <button className="btn-secondary whitespace-nowrap" onClick={() => setCustomItem({ name: "", qty: 1, rate: 0, gstRate: 18, costPrice: 0 })}>
               <PackagePlus size={16} />Add Custom Item
             </button>
           </div>
@@ -344,11 +345,13 @@ export default function POS() {
           <p className="text-xs text-slate-400 mb-3">For items not in your inventory - won't affect stock.</p>
           <label className="label">Item Name <span className="text-red-500">*</span></label>
           <input className="input mb-3" value={customItem.name} onChange={(e) => setCustomItem({ ...customItem, name: e.target.value })} />
-          <div className="grid grid-cols-3 gap-3 mb-4">
+          <div className="grid grid-cols-2 gap-3 mb-4">
             <div><label className="label">Qty <span className="text-red-500">*</span></label><input type="number" className="input" value={customItem.qty} onChange={(e) => setCustomItem({ ...customItem, qty: e.target.value })} /></div>
             <div><label className="label">Rate (₹) <span className="text-red-500">*</span></label><input type="number" step="0.01" className="input" value={customItem.rate} onChange={(e) => setCustomItem({ ...customItem, rate: e.target.value })} /></div>
             <div><label className="label">GST % <span className="text-red-500">*</span></label><input type="number" step="0.01" className="input" value={customItem.gstRate} onChange={(e) => setCustomItem({ ...customItem, gstRate: e.target.value })} /></div>
+            <div><label className="label">Cost Price (₹)</label><input type="number" step="0.01" className="input" placeholder="0" value={customItem.costPrice ?? ""} onChange={(e) => setCustomItem({ ...customItem, costPrice: e.target.value })} /></div>
           </div>
+          <p className="text-xs text-slate-400 -mt-2 mb-4">Cost price is used for profit &amp; margin reports - leave blank if this item has no cost (e.g. a service charge).</p>
           <button className="btn-primary w-full justify-center" onClick={addCustomItem}>{customItem.editIndex !== undefined ? "Save Changes" : "Add to Bill"}</button>
         </Modal>
       )}

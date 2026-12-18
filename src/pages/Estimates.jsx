@@ -7,7 +7,7 @@ import { SalesService } from "../services/sales.service.js";
 import { CustomersService } from "../services/customers.service.js";
 import { ProductsService } from "../services/products.service.js";
 import { SettingsService } from "../services/settings.service.js";
-import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, SearchInput, DatePresetBar, datePreset } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, SearchInput, DatePresetBar, datePreset, StatCard } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useConfirm } from "../components/ConfirmDialog.jsx";
 import { Plus, Trash2, ArrowRightCircle, Printer, Truck } from "lucide-react";
@@ -50,6 +50,16 @@ export default function Estimates() {
   const filteredEstimates = useMemo(() => estimates.filter((e) => inRange(e.date) && (!q || [e.estimateNo, e.customerName].join(" ").toLowerCase().includes(q.toLowerCase()))), [estimates, q, from, to]);
   const filteredOrders = useMemo(() => orders.filter((o) => inRange(o.date) && (!q || [o.orderNo, o.customerName].join(" ").toLowerCase().includes(q.toLowerCase()))), [orders, q, from, to]);
   const filteredChallans = useMemo(() => challans.filter((c) => inRange(c.date) && (!q || [c.challanNo, c.invoiceNo, c.customerName].join(" ").toLowerCase().includes(q.toLowerCase()))), [challans, q, from, to]);
+  const estimatesStats = useMemo(() => ({
+    total: filteredEstimates.length,
+    pending: filteredEstimates.filter((e) => e.status === "pending").length,
+    converted: filteredEstimates.filter((e) => e.status === "converted").length,
+  }), [filteredEstimates]);
+  const ordersStats = useMemo(() => ({
+    total: filteredOrders.length,
+    open: filteredOrders.filter((o) => o.status === "open").length,
+    value: filteredOrders.reduce((s, o) => s + Number(o.total), 0),
+  }), [filteredOrders]);
   const estimatesPg = usePagination(filteredEstimates);
   const ordersPg = usePagination(filteredOrders);
   const challansPg = usePagination(filteredChallans);
@@ -140,6 +150,11 @@ export default function Estimates() {
 
       {tab === "Estimates / Quotations" && (
         <div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+            <StatCard label="Total Estimates" value={estimatesStats.total} />
+            <StatCard label="Pending" value={estimatesStats.pending} color="amber" />
+            <StatCard label="Converted" value={estimatesStats.converted} color="green" />
+          </div>
           <div className="flex justify-end mb-3"><button className="btn-primary" onClick={() => openNew("estimate")}><Plus size={16} />New Estimate</button></div>
           <div className="card overflow-x-auto">
             {filteredEstimates.length === 0 ? <Empty text="No estimates found." /> : (
@@ -176,6 +191,11 @@ export default function Estimates() {
 
       {tab === "Sales Orders" && (
         <div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+            <StatCard label="Total Sales Orders" value={ordersStats.total} />
+            <StatCard label="Open" value={ordersStats.open} color="amber" />
+            <StatCard label="Total Value" value={money(ordersStats.value)} color="blue" />
+          </div>
           <div className="flex justify-end mb-3"><button className="btn-primary" onClick={() => openNew("order")}><Plus size={16} />New Sales Order</button></div>
           <div className="card overflow-x-auto">
             {filteredOrders.length === 0 ? <Empty text="No sales orders found." /> : (
@@ -205,6 +225,9 @@ export default function Estimates() {
 
       {tab === "Delivery Challans" && (
         <div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+            <StatCard label="Total Challans" value={filteredChallans.length} />
+          </div>
           <div className="flex justify-end mb-3"><button className="btn-primary" onClick={() => setChallanModal({ saleId: "", vehicleNo: "", notes: "" })}><Truck size={16} />New Delivery Challan</button></div>
           <div className="card overflow-x-auto">
             {filteredChallans.length === 0 ? <Empty text="No delivery challans found." /> : (

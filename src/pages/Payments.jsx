@@ -3,7 +3,7 @@ import { money, fmtDate } from "../api.js";
 import { SalesService } from "../services/sales.service.js";
 import { PurchasesService } from "../services/purchases.service.js";
 import { PaymentsService } from "../services/payments.service.js";
-import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, SearchInput, DatePresetBar, datePreset } from "../components/Common.jsx";
+import { PageHeader, Modal, Empty, Badge, Pagination, usePagination, SearchInput, DatePresetBar, datePreset, StatCard } from "../components/Common.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { Wallet } from "lucide-react";
 
@@ -26,6 +26,8 @@ export default function Payments() {
   const dueSales = useMemo(() => sales.filter((s) => s.remaining > 0 && inRange(s.date) && (!q || [s.invoiceNo, s.customerName].join(" ").toLowerCase().includes(q.toLowerCase()))), [sales, q, from, to]);
   const duePurchases = useMemo(() => purchases.filter((p) => p.remaining > 0 && inRange(p.date) && (!q || [p.invoiceNo, p.supplierName].join(" ").toLowerCase().includes(q.toLowerCase()))), [purchases, q, from, to]);
   const filteredPayments = useMemo(() => payments.filter((p) => inRange(p.date) && (!q || [p.partyName, p.refType].join(" ").toLowerCase().includes(q.toLowerCase()))), [payments, q, from, to]);
+  const totalReceivable = useMemo(() => dueSales.reduce((s, x) => s + Number(x.remaining), 0), [dueSales]);
+  const totalPayable = useMemo(() => duePurchases.reduce((s, x) => s + Number(x.remaining), 0), [duePurchases]);
   const dueSalesPg = usePagination(dueSales);
   const duePurchasesPg = usePagination(duePurchases);
   const paymentsPg = usePagination(filteredPayments);
@@ -41,6 +43,11 @@ export default function Payments() {
   return (
     <div>
       <PageHeader title="Payments & Dues" />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+        <StatCard label="Total Receivable" value={money(totalReceivable)} color={totalReceivable > 0 ? "red" : "slate"} />
+        <StatCard label="Total Payable" value={money(totalPayable)} color={totalPayable > 0 ? "amber" : "slate"} />
+        <StatCard label="Payments Recorded" value={filteredPayments.length} />
+      </div>
       <div className="flex flex-wrap gap-2 mb-4">
         <button className={`btn-secondary ${tab === "receivable" ? "ring-2 ring-brand-500" : ""}`} onClick={() => setTab("receivable")}>Customer Receivables</button>
         <button className={`btn-secondary ${tab === "payable" ? "ring-2 ring-brand-500" : ""}`} onClick={() => setTab("payable")}>Supplier Payables</button>

@@ -28,11 +28,11 @@ export default function Expenses() {
 
   const byCategory = useMemo(() => {
     const m = {};
-    dateFiltered.forEach((e) => { m[e.category] = (m[e.category] || 0) + e.amount; });
+    dateFiltered.forEach((e) => { m[e.category] = (m[e.category] || 0) + Number(e.amount); });
     return Object.entries(m).sort((a, b) => b[1] - a[1]);
   }, [dateFiltered]);
 
-  const total = dateFiltered.reduce((s, e) => s + e.amount, 0);
+  const total = dateFiltered.reduce((s, e) => s + Number(e.amount), 0);
   const { page, setPage, totalPages, pageItems, total: totalCount, start } = usePagination(filtered);
 
   const save = async () => {

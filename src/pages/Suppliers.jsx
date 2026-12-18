@@ -26,7 +26,7 @@ export default function Suppliers() {
 
   const stats = (id) => {
     const rows = purchases.filter((p) => p.supplierId === id);
-    return { total: rows.reduce((s, x) => s + x.total, 0), due: rows.reduce((s, x) => s + Math.max(x.remaining, 0), 0) };
+    return { total: rows.reduce((s, x) => s + Number(x.total), 0), due: rows.reduce((s, x) => s + Math.max(Number(x.remaining), 0), 0) };
   };
 
   const save = async () => {

@@ -26,7 +26,7 @@ export default function Customers() {
 
   const stats = (id) => {
     const rows = sales.filter((s) => s.customerId === id);
-    const total = rows.reduce((s, x) => s + (x.status !== "return" ? x.total : 0), 0);
+    const total = rows.reduce((s, x) => s + (x.status !== "return" ? Number(x.total) : 0), 0);
     const due = rows.reduce((s, x) => s + Math.max(x.remaining, 0), 0);
     return { total, due, count: rows.length };
   };

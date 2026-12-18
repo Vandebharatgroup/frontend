@@ -88,7 +88,7 @@ export default function Repairs() {
     }
 
     doc.text(`Service Charge:`, MARGIN, y); doc.text(String(rep.serviceCharge), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
-    const partsCost = rep.partsUsed.reduce((s, p) => s + p.cost, 0);
+    const partsCost = rep.partsUsed.reduce((s, p) => s + Number(p.cost), 0);
     if (partsCost > 0) {
       doc.text(`Parts Cost:`, MARGIN, y); doc.text(String(partsCost), PAGE_WIDTH - MARGIN, y, { align: "right" }); y += LINE;
     }
@@ -281,7 +281,7 @@ export default function Repairs() {
 
           <div className="text-sm space-y-1">
             <div className="flex justify-between"><span>Service Charge</span><span>{money(view.serviceCharge)}</span></div>
-            <div className="flex justify-between"><span>Parts Cost</span><span>{money(view.partsUsed.reduce((s, p) => s + p.cost, 0))}</span></div>
+            <div className="flex justify-between"><span>Parts Cost</span><span>{money(view.partsUsed.reduce((s, p) => s + Number(p.cost), 0))}</span></div>
             <div className="flex justify-between"><span>Subtotal</span><span>{money(view.subtotal)}</span></div>
             {Number(view.igst) > 0 ? (
               <div className="flex justify-between"><span>IGST ({view.gstRate}%)</span><span>{money(view.igst)}</span></div>

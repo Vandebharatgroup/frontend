@@ -18,6 +18,7 @@ const Customers = lazy(() => import("./pages/Customers.jsx"));
 const Suppliers = lazy(() => import("./pages/Suppliers.jsx"));
 const Repairs = lazy(() => import("./pages/Repairs.jsx"));
 const Expenses = lazy(() => import("./pages/Expenses.jsx"));
+const Investments = lazy(() => import("./pages/Investments.jsx"));
 const Payments = lazy(() => import("./pages/Payments.jsx"));
 const GST = lazy(() => import("./pages/GST.jsx"));
 const Reports = lazy(() => import("./pages/Reports.jsx"));
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="suppliers" element={<Suppliers />} />
           <Route path="repairs" element={<Repairs />} />
           <Route path="expenses" element={<Expenses />} />
+          <Route path="investments" element={<Investments />} />
           <Route path="payments" element={<Payments />} />
           <Route path="gst" element={<GST />} />
           <Route path="reports" element={<Reports />} />

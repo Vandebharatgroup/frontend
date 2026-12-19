@@ -3,7 +3,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Boxes, Tags, ShoppingCart, ReceiptText, Users, Truck,
   Wrench, Wallet, Landmark, FileBarChart, Percent, Settings, Smartphone, FileText, TrendingUp,
-  Menu, X, Globe, LogOut, StickyNote
+  Menu, X, Globe, LogOut, StickyNote, PiggyBank
 } from "lucide-react";
 import { CatalogAuthService } from "../services/catalogAuth.service.js";
 import { getCatalogToken } from "../catalogApi.js";
@@ -22,6 +22,7 @@ const nav = [
   { to: `${ERP_BASE}/suppliers`, label: "Suppliers", icon: Truck },
   { to: `${ERP_BASE}/repairs`, label: "Repairs", icon: Wrench },
   { to: `${ERP_BASE}/expenses`, label: "Expenses", icon: Wallet },
+  { to: `${ERP_BASE}/investments`, label: "Investment", icon: PiggyBank },
   { to: `${ERP_BASE}/payments`, label: "Payments & Dues", icon: Landmark },
   { to: `${ERP_BASE}/gst`, label: "GST", icon: Percent },
   { to: `${ERP_BASE}/reports`, label: "Reports", icon: FileBarChart },

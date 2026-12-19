@@ -67,11 +67,11 @@ export default function Expenses() {
         {filtered.length === 0 ? <Empty text="No expenses found." /> : (
           <>
             <table className="data-table">
-              <thead><tr><th>Name</th><th>Category</th><th>Date</th><th>Amount</th><th>Method</th><th></th></tr></thead>
+              <thead><tr><th>Name</th><th>Category</th><th>Description</th><th>Date</th><th>Amount</th><th>Method</th><th></th></tr></thead>
               <tbody>
                 {pageItems.map((e) => (
                   <tr key={e.id}>
-                    <td>{e.name}</td><td>{e.category}</td><td>{fmtDate(e.date)}</td><td>{money(e.amount)}</td><td>{e.paymentMethod}</td>
+                    <td>{e.name}</td><td>{e.category}</td><td>{e.description || "-"}</td><td>{fmtDate(e.date)}</td><td>{money(e.amount)}</td><td>{e.paymentMethod}</td>
                     <td><button onClick={() => remove(e.id)} className="text-slate-400 hover:text-red-600"><Trash2 size={15} /></button></td>
                   </tr>
                 ))}

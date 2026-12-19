@@ -239,9 +239,9 @@ export default function POS() {
                 </div>
               )}
             </div>
-            <button className="btn-secondary whitespace-nowrap" onClick={() => setCustomItem({ name: "", qty: 1, rate: 0, gstRate: 18, costPrice: 0 })}>
+            {/* <button className="btn-secondary whitespace-nowrap" onClick={() => setCustomItem({ name: "", qty: 1, rate: 0, gstRate: 18, costPrice: 0 })}>
               <PackagePlus size={16} />Add Custom Item
-            </button>
+            </button> */}
           </div>
 
           {cart.length === 0 ? <Empty text="Cart is empty. Search products to add." /> : (

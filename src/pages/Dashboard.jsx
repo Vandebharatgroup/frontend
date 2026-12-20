@@ -84,6 +84,7 @@ export default function Dashboard() {
       </div>
       <p className="text-xs text-slate-400 -mt-4 mb-6">
         Date range applies to Total Sales, Purchases, Profit, Expenses, Other Income, Investment, Cash in Hand, Bank Balance, Receivables, Payables, Repair Jobs and the charts below. Today's figures, Total Stock Value, Low Stock Products and the 14-day trend always reflect right now - there's no historical daily stock snapshot to filter.
+        Net Profit, Gross Profit and the Cash in Hand / UPI / Card / Bank Transfer balances reflect sales and repair payments only - Expenses and Investment never affect them and are reported separately below under Investments & Expenses.
       </p>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
@@ -104,7 +105,6 @@ export default function Dashboard() {
             <h4 className="text-xs font-semibold text-slate-500 uppercase mb-2">Profit & Expenses</h4>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <StatCard label="Gross Profit" value={money(d.grossProfit)} color="green" />
-              <StatCard label="Total Expenses" value={money(d.totalExpenses)} />
               <StatCard label="Other Income" value={money(d.otherIncome)} color="green" />
               <StatCard label="Today's Purchases" value={money(d.todayPurchases)} color="amber" />
               <StatCard label="Total Purchase Amount" value={money(d.totalPurchases)} />
@@ -112,12 +112,23 @@ export default function Dashboard() {
           </div>
 
           <div>
-            <h4 className="text-xs font-semibold text-slate-500 uppercase mb-2">Cash & Bank</h4>
+            <h4 className="text-xs font-semibold text-slate-500 uppercase mb-2">Cash & Bank (Sales Only)</h4>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <StatCard label="Bank Balance" value={money(d.bankBalance)} />
-              <StatCard label="Total Investment" value={money(d.totalInvestment)} color="blue" hint="Capital in - not counted as profit" />
               {(d.methodBalances || []).map((m) => (
                 <StatCard key={m.method} label={m.method} value={money(m.balance)} />
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h4 className="text-xs font-semibold text-slate-500 uppercase mb-2">Investments & Expenses</h4>
+            <p className="text-xs text-slate-400 mb-2">Capital the owner puts in or takes out, and business overhead paid out - kept separate from sales cash above.</p>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <StatCard label="Total Investment" value={money(d.totalInvestment)} color="blue" hint="Capital in - not counted as profit" />
+              <StatCard label="Total Expenses" value={money(d.totalExpenses)} color="red" />
+              <StatCard label="Bank Balance" value={money(d.bankBalance)} hint="Net of investment/expenses on non-cash methods" />
+              {(d.investmentExpenseByMethod || []).map((m) => (
+                <StatCard key={m.method} label={`${m.method} (Investment - Expenses)`} value={money(m.net)} color={m.net >= 0 ? "green" : "red"} />
               ))}
             </div>
           </div>

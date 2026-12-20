@@ -126,9 +126,9 @@ export default function Dashboard() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <StatCard label="Total Investment (All Time)" value={money(d.totalInvestment)} color="blue" hint="Capital in - not counted as profit" />
               <StatCard label="Total Expenses (All Time)" value={money(d.totalExpenses)} color="red" />
-              <StatCard label="Bank Balance" value={money(d.bankBalance)} hint="Remaining investment balance (Investment - Expenses) on non-cash methods" />
-              {(d.investmentExpenseByMethod || []).map((m) => (
-                <StatCard key={m.method} label={`${m.method} (Investment - Expenses)`} value={money(m.net)} color={m.net >= 0 ? "green" : "red"} />
+              <StatCard label="Remaining Balance" value={money(d.remainingBalance)} color={d.remainingBalance >= 0 ? "green" : "red"} hint="Total Investment - Total Expenses" />
+              {(d.expensesByMethod || []).map((m) => (
+                <StatCard key={m.method} label={`${m.method} Expenses`} value={money(m.amount)} color="red" />
               ))}
             </div>
           </div>
